@@ -2,14 +2,14 @@ import React, { useState } from 'react';
 import { Printer, RefreshCw, CheckCircle, XCircle, Settings, Save, Plus, Trash2, Search, Palette } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { apiClient } from '../../services/apiClient';
-import { PrintAppearanceSettings } from '../../components/PrintAppearanceSettings';
+import { PrintAppearanceSettings } from '../../components/printing/PrintAppearanceSettings';
 import { toast } from '../../store/useToastStore';
 import { getPrinterProfile, savePrinterProfile, canBackendPrintLocally } from '../../services/printerProfile';
 import { isTauri, printNetworkReceipt, EscPos } from '../../services/tauriCommands';
-import { CloudPrintSettings } from '../../components/CloudPrintSettings';
-import { PrinterSettings } from '../../components/PrinterSettings';
+import { CloudPrintSettings } from '../../components/printing/CloudPrintSettings';
+import { PrinterSettings } from '../../components/printing/PrinterSettings';
 import { isCapacitor } from '../../services/bluetoothPrinter';
-import { CapacitorBluetoothPrinterSettings } from '../../components/CapacitorBluetoothPrinterSettings';
+import { CapacitorBluetoothPrinterSettings } from '../../components/printing/CapacitorBluetoothPrinterSettings';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 export interface PrinterConfig {

@@ -27,6 +27,9 @@ const settings_service_1 = require("../settings/settings.service");
 const financial_1 = require("../billing/financial");
 const STAFF_ROLES = [...roles_guard_1.ADMIN_ROLES, 'CASHIER', 'WAITER', 'KITCHEN', 'DELIVERY'];
 const SALES_ROLES = [...roles_guard_1.ADMIN_ROLES, 'CASHIER'];
+const WS_CORS_ORIGIN = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean)
+    : '*';
 let KdsGateway = class KdsGateway {
     constructor(prisma, billingService, workflows, jwtService, sessions, settingsService) {
         this.prisma = prisma;
@@ -64,27 +67,39 @@ let KdsGateway = class KdsGateway {
             throw new common_1.BadRequestException('Invalid action list');
         return value;
     }
-    async broadcastOperations(restaurantId, includeWaste = false) {
+    async broadcastOperations(restaurantId, scope = { ledger: true, deliveries: true, inventory: true, orders: true }) {
+        const targets = typeof scope === 'boolean'
+            ? { ledger: true, deliveries: true, inventory: true, orders: true, waste: scope }
+            : scope;
         try {
-            const [ledger, deliveries, inventory, orders] = await Promise.all([
-                this.workflows.ledger(restaurantId), this.workflows.deliveryState(restaurantId),
-                this.prisma.inventoryItem.findMany({ where: { restaurantId, isActive: true } }),
-                this.prisma.order.findMany({ where: { restaurantId, status: { in: ['RECEIVED', 'COOKING', 'READY'] } }, include: { items: { include: { product: true } }, table: true } }),
+            const [ledger, deliveries, inventory, orders, waste] = await Promise.all([
+                targets.ledger ? this.workflows.ledger(restaurantId) : null,
+                targets.deliveries ? this.workflows.deliveryState(restaurantId) : null,
+                targets.inventory ? this.prisma.inventoryItem.findMany({ where: { restaurantId, isActive: true } }) : null,
+                targets.orders
+                    ? this.prisma.order.findMany({ where: { restaurantId, status: { in: ['RECEIVED', 'COOKING', 'READY'] } }, include: { items: { include: { product: true } }, table: true } })
+                    : null,
+                targets.waste ? this.workflows.wasteState(restaurantId) : null,
             ]);
-            this.server.to(restaurantId).emit('ledger_updated', ledger);
-            this.server.to(restaurantId).emit('delivery_orders_updated', deliveries);
-            this.server.to(restaurantId).emit('inventory_updated', inventory);
-            if (includeWaste)
-                this.server.to(restaurantId).emit('waste_updated', await this.workflows.wasteState(restaurantId));
-            for (const order of orders)
-                this.server.to(restaurantId).emit('kds_new_ticket', this.ticket(order));
+            if (ledger)
+                this.server.to(restaurantId).emit('ledger_updated', ledger);
+            if (deliveries)
+                this.server.to(restaurantId).emit('delivery_orders_updated', deliveries);
+            if (inventory)
+                this.server.to(restaurantId).emit('inventory_updated', inventory);
+            if (waste)
+                this.server.to(restaurantId).emit('waste_updated', waste);
+            if (orders) {
+                for (const order of orders)
+                    this.server.to(restaurantId).emit('kds_new_ticket', this.ticket(order));
+            }
         }
         catch {
             console.error('Action committed; live notification could not be refreshed.');
         }
     }
     handleCreateDelivery(data, client) {
-        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.createDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.createDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, inventory: true, orders: true }); return result; });
     }
     handlePark(data, client) {
         return this.run(client, [...SALES_ROLES, 'WAITER'], async (user) => { const result = await this.workflows.park(data, user); try {
@@ -99,18 +114,18 @@ let KdsGateway = class KdsGateway {
         catch { } return result; });
     }
     handleUpdateDelivery(data, client) {
-        return this.run(client, [...SALES_ROLES, 'DELIVERY', 'KITCHEN'], async (user) => { const result = await this.workflows.updateDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+        return this.run(client, [...SALES_ROLES, 'DELIVERY', 'KITCHEN'], async (user) => { const result = await this.workflows.updateDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, orders: true }); return result; });
     }
     handleDeliveryPayment(data, client) {
-        return this.run(client, [...SALES_ROLES, 'DELIVERY'], async (user) => { const result = await this.workflows.collectDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+        return this.run(client, [...SALES_ROLES, 'DELIVERY'], async (user) => { const result = await this.workflows.collectDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, ledger: true }); return result; });
     }
     handleLedgerPayment(data, client) {
-        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.repay(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.repay(data, user); await this.broadcastOperations(user.restaurantId, { ledger: true }); return result; });
     }
     handleInventoryChanges(data, client) {
         return this.run(client, roles_guard_1.ADMIN_ROLES, async (user) => {
             const result = await this.workflows.inventory(data, user);
-            await this.broadcastOperations(user.restaurantId);
+            await this.broadcastOperations(user.restaurantId, { inventory: true });
             if (data.changes?.some((change) => change.remove)) {
                 try {
                     const state = await this.workflows.adminConfig(user.restaurantId);
@@ -122,10 +137,10 @@ let KdsGateway = class KdsGateway {
         });
     }
     handleInventoryPurchase(data, client) {
-        return this.run(client, roles_guard_1.ADMIN_ROLES, async (user) => { const result = await this.workflows.receiveInventoryPurchase(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+        return this.run(client, roles_guard_1.ADMIN_ROLES, async (user) => { const result = await this.workflows.receiveInventoryPurchase(data, user); await this.broadcastOperations(user.restaurantId, { inventory: true }); return result; });
     }
     handleReturn(data, client) {
-        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.refund(data, user); await this.broadcastOperations(user.restaurantId, true); return result; });
+        return this.run(client, SALES_ROLES, async (user) => { const result = await this.workflows.refund(data, user); await this.broadcastOperations(user.restaurantId, { ledger: true, inventory: true, waste: true }); return result; });
     }
     async owned(tx, model, id, restaurantId) {
         const record = await tx[model].findUnique({ where: { id } });
@@ -146,8 +161,23 @@ let KdsGateway = class KdsGateway {
         return { id: order.id, orderNumber: order.orderNumber, restaurantId: order.restaurantId, orderType: order.orderType, tableNumber: order.table?.tableNumber || (order.orderType === 'DELIVERY' ? '🛵 Delivery' : order.orderType === 'PARCEL' ? '📦 Parcel' : 'Takeaway'), status: order.status, firedAt: order.createdAt, elapsedMinutes: 0, items: order.items.map((item) => ({ id: item.id, productId: item.productId, name: item.product.name, price: item.price, quantity: item.quantity, notes: item.notes, addons: (0, financial_1.readJson)(item.addons, []), variant: item.variant || null, status: item.status })) };
     }
     async handleConnection(client) {
+        let user;
         try {
-            const user = await this.authenticate(client);
+            user = await this.authenticate(client);
+        }
+        catch (error) {
+            const message = error?.message || 'Invalid restaurant session';
+            console.error('WebSocket auth rejected for client:', client.id, message);
+            client.emit('auth_error', { message });
+            setTimeout(() => {
+                try {
+                    client.disconnect(true);
+                }
+                catch { }
+            }, 100);
+            return;
+        }
+        try {
             await client.join(user.restaurantId);
             const restaurantId = user.restaurantId;
             const [orders, parked, inventory, tables, settings, admin, menu] = await Promise.all([
@@ -170,15 +200,8 @@ let KdsGateway = class KdsGateway {
             });
         }
         catch (error) {
-            const message = error?.message || 'WebSocket connection failed';
-            console.error('WebSocket connection failed for client:', client.id, message, error);
-            client.emit('auth_error', { message });
-            setTimeout(() => {
-                try {
-                    client.disconnect(true);
-                }
-                catch { }
-            }, 100);
+            console.error('WebSocket state sync deferred for client:', client.id, error?.message || error);
+            client.emit('sync_state_error', { message: error?.message || 'State synchronization failed; retrying' });
         }
     }
     handleFireOrder(data, client) {
@@ -206,7 +229,7 @@ let KdsGateway = class KdsGateway {
     handleRiderRemittance(data, client) {
         return this.run(client, SALES_ROLES, async (user) => {
             const result = await this.workflows.remitRiderCash(data, user);
-            await this.broadcastOperations(user.restaurantId);
+            await this.broadcastOperations(user.restaurantId, { deliveries: true, ledger: true });
             return result;
         });
     }
@@ -431,7 +454,7 @@ let KdsGateway = class KdsGateway {
         return this.run(client, [...roles_guard_1.ADMIN_ROLES, 'KITCHEN'], async () => { throw new common_1.BadRequestException('Refresh the app to record waste and its stock deduction in one transaction. Older waste snapshots require review.'); });
     }
     handleInventoryWaste(data, client) {
-        return this.run(client, [...roles_guard_1.ADMIN_ROLES, 'KITCHEN'], async (user) => { const result = await this.workflows.recordWaste(data, user); await this.broadcastOperations(user.restaurantId, true); return result; });
+        return this.run(client, [...roles_guard_1.ADMIN_ROLES, 'KITCHEN'], async (user) => { const result = await this.workflows.recordWaste(data, user); await this.broadcastOperations(user.restaurantId, { inventory: true, waste: true }); return result; });
     }
     handleSettleBill(data, client) {
         return this.run(client, SALES_ROLES, async (user) => {
@@ -647,7 +670,7 @@ __decorate([
     __metadata("design:returntype", void 0)
 ], KdsGateway.prototype, "handleSettleBill", null);
 exports.KdsGateway = KdsGateway = __decorate([
-    (0, websockets_1.WebSocketGateway)({ cors: { origin: '*' } }),
+    (0, websockets_1.WebSocketGateway)({ cors: { origin: WS_CORS_ORIGIN } }),
     __param(1, (0, common_1.Inject)((0, common_1.forwardRef)(() => billing_service_1.BillingService))),
     __param(2, (0, common_1.Inject)((0, common_1.forwardRef)(() => workflow_service_1.WorkflowService))),
     __metadata("design:paramtypes", [prisma_service_1.PrismaService,

@@ -1,9 +1,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
+import { ErrorBoundary } from './components/system/ErrorBoundary';
 import './index.css';
 
 // Automatically register PWA Service Worker for offline caching and zero-touch auto-updates
@@ -25,23 +25,12 @@ if (typeof window !== 'undefined' && 'serviceWorker' in navigator && !(window as
   });
 }
 
-// Initialize TanStack Query client for data caching and offline synchronization
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      retry: 2,
-      staleTime: 5 * 60 * 1000, // 5 minutes cache
-      refetchOnWindowFocus: false,
-    },
-  },
-});
-
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
+    <ErrorBoundary fallbackTitle="Karvaan POS encountered an unexpected error">
       <BrowserRouter>
         <App />
       </BrowserRouter>
-    </QueryClientProvider>
+    </ErrorBoundary>
   </React.StrictMode>
 );

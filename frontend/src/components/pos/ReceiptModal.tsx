@@ -418,7 +418,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ receiptType, bill, o
           </button>
           <button
             onClick={() => {
-              window.open(`https://wa.me/?text=Here is your Karvaan POS receipt #${bill.billNumber} for ₹${bill.grandTotal}. Thank you for visiting!`, '_blank');
+              const storeName = useSettingsStore.getState().receiptName || 'Karvaan POS';
+              window.open(`https://wa.me/?text=${encodeURIComponent(`Here is your ${storeName} receipt #${bill.billNumber} for ₹${bill.grandTotal}. Thank you for visiting!`)}`, '_blank');
             }}
             className="flex items-center justify-center gap-2 py-2.5 bg-pos-card hover:bg-pos-bg text-pos-text font-bold text-xs rounded-xl border border-pos-border transition-colors shadow-sm cursor-pointer"
           >

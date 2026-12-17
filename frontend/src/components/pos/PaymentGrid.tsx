@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Banknote, QrCode, CreditCard, Smartphone } from 'lucide-react';
-import { PaymentMethod } from '../SettlementModal';
+import { PaymentMethod } from '../modals/SettlementModal';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
 interface PaymentGridProps {

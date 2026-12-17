@@ -26,49 +26,6 @@ export interface DiningTable {
   mergedInto?: string;   // The primary table ID this table is merged into
 }
 
-const INITIAL_FLOORS: Floor[] = [
-  { id: 'f-1', name: 'Ground Floor', zone: 'NON_AC', surchargeType: 'PERCENTAGE', surchargeValue: 0, sortOrder: 0 },
-  { id: 'f-2', name: '1st Floor AC', zone: 'AC', surchargeType: 'PERCENTAGE', surchargeValue: 10, sortOrder: 1 },
-  { id: 'f-3', name: 'Rooftop', zone: 'OUTDOOR', surchargeType: 'PERCENTAGE', surchargeValue: 5, sortOrder: 2 },
-  { id: 'f-4', name: 'VIP Lounge', zone: 'VIP', surchargeType: 'FIXED', surchargeValue: 200, sortOrder: 3 },
-];
-
-const INITIAL_TABLES: DiningTable[] = [
-  // Ground Floor (NON_AC) - Mix of regular and larger tables
-  { id: 't1', number: 'T1', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  { id: 't2', number: 'T2', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  { id: 't3', number: 'T3', capacity: 6, status: 'AVAILABLE', floorId: 'f-1' }, // Slightly bigger
-  { id: 't4', number: 'T4', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  { id: 't5', number: 'T5', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  { id: 't6', number: 'T6', capacity: 6, status: 'AVAILABLE', floorId: 'f-1' }, // Slightly bigger
-  { id: 't7', number: 'T7', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  { id: 't8', number: 'T8', capacity: 4, status: 'AVAILABLE', floorId: 'f-1' },
-  
-  // 1st Floor AC - More tables with varied capacities
-  { id: 't9', number: 'T9', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  { id: 't10', number: 'T10', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  { id: 't11', number: 'T11', capacity: 6, status: 'AVAILABLE', floorId: 'f-2' }, // Slightly bigger
-  { id: 't12', number: 'T12', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  { id: 't13', number: 'T13', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  { id: 't14', number: 'T14', capacity: 6, status: 'AVAILABLE', floorId: 'f-2' }, // Slightly bigger
-  { id: 't15', number: 'T15', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  { id: 't16', number: 'T16', capacity: 4, status: 'AVAILABLE', floorId: 'f-2' },
-  
-  // Rooftop - More outdoor seating
-  { id: 't17', number: 'T17', capacity: 4, status: 'AVAILABLE', floorId: 'f-3' },
-  { id: 't18', number: 'T18', capacity: 4, status: 'AVAILABLE', floorId: 'f-3' },
-  { id: 't19', number: 'T19', capacity: 6, status: 'AVAILABLE', floorId: 'f-3' }, // Slightly bigger
-  { id: 't20', number: 'T20', capacity: 4, status: 'AVAILABLE', floorId: 'f-3' },
-  { id: 't21', number: 'T21', capacity: 4, status: 'AVAILABLE', floorId: 'f-3' },
-  { id: 't22', number: 'T22', capacity: 6, status: 'AVAILABLE', floorId: 'f-3' }, // Slightly bigger
-  
-  // VIP Lounge - Premium larger tables
-  { id: 'vip1', number: 'VIP-1', capacity: 8, status: 'AVAILABLE', floorId: 'f-4' }, // Larger VIP table
-  { id: 'vip2', number: 'VIP-2', capacity: 8, status: 'AVAILABLE', floorId: 'f-4' }, // Larger VIP table
-  { id: 'vip3', number: 'VIP-3', capacity: 6, status: 'AVAILABLE', floorId: 'f-4' },
-  { id: 'vip4', number: 'VIP-4', capacity: 10, status: 'AVAILABLE', floorId: 'f-4' }, // Extra large for parties
-];
-
 interface TableState {
   tables: DiningTable[];
   floors: Floor[];
@@ -94,8 +51,8 @@ interface TableState {
 export const useTableStore = create<TableState>()(
   persist(
     (set, get) => ({
-      tables: INITIAL_TABLES,
-      floors: INITIAL_FLOORS,
+      tables: [],
+      floors: [],
 
   setTableStatus: (id, status, currentBill) => {
     set((state) => {

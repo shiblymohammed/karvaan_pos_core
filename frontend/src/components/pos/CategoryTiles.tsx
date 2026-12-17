@@ -1,5 +1,6 @@
 import React from 'react';
-import * as Icons from 'lucide-react';
+import { Utensils } from 'lucide-react';
+import { getMenuIcon } from '../shared/menuIcons';
 import { useMenuStore } from '../../store/useMenuStore';
 import { resolveMediaUrl } from '../../services/mediaUrl';
 import { menuCategoryTiles } from '../../services/menuBrowse';
@@ -24,7 +25,7 @@ export const CategoryTiles = React.memo(function CategoryTiles({ onSelectCategor
     <h2 className="mb-4 text-lg font-bold text-slate-800">Choose a category</h2>
     <div className="pos-category-grid">
       {tiles.map(category => {
-        const Icon = (Icons as any)[category.iconName || ''] || Icons.Utensils;
+        const Icon = getMenuIcon(category.iconName, Utensils);
         return <button
           key={category.id}
           type="button"

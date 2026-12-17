@@ -1,7 +1,8 @@
 import React, { useRef, useState } from 'react';
 import { resolveMediaUrl } from '../../services/mediaUrl';
 import { Clock, MessageSquare, Plus } from 'lucide-react';
-import * as Icons from 'lucide-react';
+import { Check, Utensils } from 'lucide-react';
+import { getMenuIcon } from '../shared/menuIcons';
 import { Product } from '../../store/useMenuStore';
 import { toast } from '../../store/useToastStore';
 import { OptionDialog } from './OptionDialog';
@@ -67,7 +68,7 @@ export const MenuItemCard: React.FC<MenuItemCardProps> = React.memo(({
           <img src={resolveMediaUrl(product.imageUrl)} alt="" loading="lazy" decoding="async" />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-3xl text-slate-400">
-            {product.iconName ? React.createElement((Icons as any)[product.iconName] || Icons.Utensils, { className: 'h-9 w-9' }) : (product.imageEmoji || '🍽️')}
+            {product.iconName ? React.createElement(getMenuIcon(product.iconName, Utensils), { className: 'h-9 w-9' }) : (product.imageEmoji || '🍽️')}
           </div>
         )}
       </div>
@@ -95,7 +96,7 @@ export const MenuItemCard: React.FC<MenuItemCardProps> = React.memo(({
         aria-label={hasVariants ? `Choose size for ${product.name}` : `Customize ${product.name}`}
         title={hasVariants ? 'Select Size / Variant' : 'Customize / Add'}
       >
-        {isInCart ? <Icons.Check className="h-5 w-5 text-emerald-700" /> : <Plus className="h-5 w-5" />}
+        {isInCart ? <Check className="h-5 w-5 text-emerald-700" /> : <Plus className="h-5 w-5" />}
       </button>
 
       {variantTrigger && <OptionDialog

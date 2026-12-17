@@ -58,8 +58,6 @@ export class BillingService {
             itemPrice = matched.price;
           }
         } catch {}
-      } else if (Number.isFinite(item.price) && item.price > 0) {
-        itemPrice = item.price;
       }
 
       const itemTotal = itemPrice * item.quantity;

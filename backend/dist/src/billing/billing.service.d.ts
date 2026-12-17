@@ -25,21 +25,21 @@ export declare class BillingService {
     }): Promise<{
         table: {
             id: string;
-            restaurantId: string;
             createdAt: Date;
             updatedAt: Date;
-            status: string;
+            restaurantId: string;
             tableNumber: string;
             capacity: number;
+            status: string;
             currentOrderId: string | null;
         };
         items: ({
             product: {
                 id: string;
-                restaurantId: string;
+                name: string;
                 createdAt: Date;
                 updatedAt: Date;
-                name: string;
+                restaurantId: string;
                 imageUrl: string | null;
                 description: string | null;
                 price: number;
@@ -57,30 +57,30 @@ export declare class BillingService {
             id: string;
             createdAt: Date;
             updatedAt: Date;
-            price: number;
-            productId: string;
-            quantity: number;
             status: string;
+            price: number;
             notes: string | null;
             orderId: string;
+            quantity: number;
+            productId: string;
             addons: string | null;
             variant: string | null;
         })[];
     } & {
         id: string;
-        restaurantId: string;
         createdAt: Date;
         updatedAt: Date;
+        restaurantId: string;
+        status: string;
         syncedAt: Date | null;
         orderNumber: string;
         orderType: string;
-        discount: number;
-        status: string;
-        notes: string | null;
         tableId: string | null;
         waiterId: string | null;
         customerId: string | null;
         totalAmount: number;
+        discount: number;
+        notes: string | null;
     }>;
     calculateBillPreview(orderId: string, restaurantId: string, discountAmount?: number): Promise<{
         orderId: string;
@@ -99,19 +99,19 @@ export declare class BillingService {
         bill: any;
         order: {
             id: string;
-            restaurantId: string;
             createdAt: Date;
             updatedAt: Date;
+            restaurantId: string;
+            status: string;
             syncedAt: Date | null;
             orderNumber: string;
             orderType: string;
-            discount: number;
-            status: string;
-            notes: string | null;
             tableId: string | null;
             waiterId: string | null;
             customerId: string | null;
             totalAmount: number;
+            discount: number;
+            notes: string | null;
         };
     }>;
     pricedItems(tx: any, items: any[], restaurantId: string, persistedItems?: any[]): Promise<{
@@ -122,21 +122,21 @@ export declare class BillingService {
         printJobId: any;
         table: {
             id: string;
-            restaurantId: string;
             createdAt: Date;
             updatedAt: Date;
-            status: string;
+            restaurantId: string;
             tableNumber: string;
             capacity: number;
+            status: string;
             currentOrderId: string | null;
         };
         items: ({
             product: {
                 id: string;
-                restaurantId: string;
+                name: string;
                 createdAt: Date;
                 updatedAt: Date;
-                name: string;
+                restaurantId: string;
                 imageUrl: string | null;
                 description: string | null;
                 price: number;
@@ -154,29 +154,29 @@ export declare class BillingService {
             id: string;
             createdAt: Date;
             updatedAt: Date;
-            price: number;
-            productId: string;
-            quantity: number;
             status: string;
+            price: number;
             notes: string | null;
             orderId: string;
+            quantity: number;
+            productId: string;
             addons: string | null;
             variant: string | null;
         })[];
         id: string;
-        restaurantId: string;
         createdAt: Date;
         updatedAt: Date;
+        restaurantId: string;
+        status: string;
         syncedAt: Date | null;
         orderNumber: string;
         orderType: string;
-        discount: number;
-        status: string;
-        notes: string | null;
         tableId: string | null;
         waiterId: string | null;
         customerId: string | null;
         totalAmount: number;
+        discount: number;
+        notes: string | null;
     }>;
     processDirectCheckout(data: any, restaurantId: string, cashierId: string): Promise<any>;
     printPrebill(data: any, user: any): Promise<{
@@ -186,7 +186,7 @@ export declare class BillingService {
         state: string;
     }>;
     recipeForProduct(tx: any, productId: string): Promise<any>;
-    checkoutInTransaction(tx: any, data: any, restaurantId: string, cashierId: string, storedPricing?: any): Promise<any>;
+    checkoutInTransaction(tx: any, data: any, restaurantId: string, cashierId: string, storedPricing?: any, kitchenItemsBeforeCheckout?: any[]): Promise<any>;
     getDailyDashboardSummary(restaurantId: string): Promise<{
         grossRevenue: number;
         refundTotal: number;

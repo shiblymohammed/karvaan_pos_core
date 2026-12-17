@@ -34,8 +34,15 @@ if (process.env.IS_CLOUD !== 'true') {
     process.env.DATABASE_URL = `file:${activeDatabase}`;
 }
 else if (process.env.DATABASE_URL?.startsWith('file:')) {
-    const configured = process.env.DATABASE_URL.slice(5);
-    process.env.DATABASE_URL = `file:${path.isAbsolute(configured) ? configured : path.resolve(backendRoot, 'prisma', configured)}`;
+    const raw = process.env.DATABASE_URL.slice(5);
+    const [filePath, query] = raw.split('?');
+    const absPath = path.isAbsolute(filePath) ? filePath : path.resolve(backendRoot, 'prisma', filePath);
+    const params = new URLSearchParams(query || '');
+    if (!params.has('connection_limit'))
+        params.set('connection_limit', '1');
+    if (!params.has('timeout'))
+        params.set('timeout', '30000');
+    process.env.DATABASE_URL = `file:${absPath}?${params.toString()}`;
 }
 process.env.UPLOAD_DIR ||= path.join(dataDirectory, 'uploads');
 fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true });
@@ -64,14 +71,18 @@ async function bootstrap() {
     app.useStaticAssets(process.env.UPLOAD_DIR, {
         prefix: '/uploads/',
     });
+    const corsOrigin = process.env.CORS_ORIGIN
+        ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean)
+        : '*';
     app.enableCors({
-        origin: '*',
+        origin: corsOrigin,
         methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-        allowedHeaders: ['Content-Type', 'Authorization', 'Bypass-Tunnel-Reminder'],
+        allowedHeaders: '*',
     });
-    app.use((0, express_1.json)({ limit: '500mb' }));
-    app.use((0, express_1.urlencoded)({ extended: true, limit: '500mb' }));
-    app.useGlobalPipes(new common_1.ValidationPipe({ transform: true, whitelist: false }));
+    const bodyLimit = process.env.BODY_LIMIT || '10mb';
+    app.use((0, express_1.json)({ limit: bodyLimit }));
+    app.use((0, express_1.urlencoded)({ extended: true, limit: bodyLimit }));
+    app.useGlobalPipes(new common_1.ValidationPipe({ transform: true, whitelist: true }));
     app.enableShutdownHooks();
     app.useGlobalFilters(new global_exception_filter_1.GlobalExceptionFilter());
     const httpAdapter = app.getHttpAdapter();

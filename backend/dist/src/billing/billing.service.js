@@ -59,9 +59,6 @@ let BillingService = class BillingService {
                 }
                 catch { }
             }
-            else if (Number.isFinite(item.price) && item.price > 0) {
-                itemPrice = item.price;
-            }
             const itemTotal = itemPrice * item.quantity;
             totalAmount += itemTotal;
             orderItemsData.push({
@@ -213,18 +210,20 @@ let BillingService = class BillingService {
                 archivedQuantities.set(signature, remaining - item.quantity);
             }
             let basePrice = product.price;
+            let variant = item.variantName || null;
             if ((item.variantId || item.variantName) && product.variants) {
                 try {
                     const vars = JSON.parse(product.variants);
                     const matched = Array.isArray(vars) && vars.find((v) => (item.variantId && v.id === item.variantId) || (item.variantName && v.name === item.variantName));
                     if (matched && typeof matched.price === 'number') {
                         basePrice = matched.price;
+                        variant = matched.name;
                     }
                 }
                 catch { }
             }
             const price = roundMoney(basePrice + addons.reduce((sum, a) => sum + a.price, 0));
-            lines.push({ product, quantity: item.quantity, price, notes: typeof item.notes === 'string' ? item.notes : null, addons, variant: item.variantName || null });
+            lines.push({ product, quantity: item.quantity, price, notes: typeof item.notes === 'string' ? item.notes : null, addons, variant });
         }
         return { lines, settings };
     }
@@ -257,7 +256,7 @@ let BillingService = class BillingService {
             const order = existing
                 ? await tx.order.update({ where: { id: existing.id }, data: { status: 'COOKING', totalAmount: { increment: addedTotal }, items: { create: items } } })
                 : await tx.order.create({ data: { restaurantId, orderNumber: data.orderNumber, orderType: data.orderType || 'DINE_IN', waiterId, tableId, status: 'COOKING', totalAmount: addedTotal, items: { create: items } } });
-            const printJob = await this.printQueue.kitchen(tx, restaurantId, `kot:${data.id}`, { reference: order.orderNumber, orderNumber: order.orderNumber, table: table?.tableNumber || data.tableNumber, orderType: order.orderType, items: lines.map(line => ({ name: line.variant ? ` ()` : line.product.name, quantity: line.quantity, notes: line.notes, addons: line.addons })) }, waiterId);
+            const printJob = await this.printQueue.kitchen(tx, restaurantId, `kot:${data.id}`, { reference: order.orderNumber, orderNumber: order.orderNumber, table: table?.tableNumber || data.tableNumber, orderType: order.orderType, items: lines.map(line => ({ name: line.product.name, variant: line.variant, quantity: line.quantity, notes: line.notes, addons: line.addons })) }, waiterId);
             await tx.systemSetting.create({ data: { restaurantId, settingKey: `kot:${data.id}`, data: JSON.stringify({ orderId: order.id, printJobId: printJob?.id || null }) } });
             if (tableId)
                 await tx.table.update({ where: { id: tableId }, data: { status: 'OCCUPIED', currentOrderId: order.id } });
@@ -291,7 +290,7 @@ let BillingService = class BillingService {
             if (data.tableId && !table)
                 throw new common_1.BadRequestException('Table not found');
             const totals = (0, financial_1.billTotals)(lines, settings, data, table?.id);
-            const job = await this.printQueue.enqueue(tx, user.restaurantId, 'RECEIPT', `prebill:${data.requestId}`, { ...await this.printQueue.branding(tx, user.restaurantId), kind: 'PREBILL', reference: `PRE-${data.requestId}`, orderType: data.orderType, table: table?.tableNumber, createdAt: new Date().toISOString(), items: lines.map(line => ({ name: line.variant ? ` ()` : line.product.name, quantity: line.quantity, price: line.price, notes: line.notes, addons: line.addons })), ...totals, discount: data.discount || 0, paymentMethod: 'UNPAID' }, user.id, false);
+            const job = await this.printQueue.enqueue(tx, user.restaurantId, 'RECEIPT', `prebill:${data.requestId}`, { ...await this.printQueue.branding(tx, user.restaurantId), kind: 'PREBILL', reference: `PRE-${data.requestId}`, orderType: data.orderType, table: table?.tableNumber, createdAt: new Date().toISOString(), items: lines.map(line => ({ name: line.product.name, variant: line.variant, quantity: line.quantity, price: line.price, notes: line.notes, addons: line.addons })), ...totals, discount: data.discount || 0, paymentMethod: 'UNPAID' }, user.id, false);
             return { id: job.id, kind: job.kind, reference: job.reference, state: job.state };
         });
     }
@@ -299,14 +298,14 @@ let BillingService = class BillingService {
         const rows = await tx.recipeIngredient.findMany({ where: { productId }, include: { inventoryItem: true } });
         return rows.map((row) => ({ inventoryItemId: row.inventoryItemId, quantity: Number((row.quantity * (1 + row.wasteFactorPercent / 100)).toFixed(6)), costPrice: row.inventoryItem.costPrice }));
     }
-    async checkoutInTransaction(tx, data, restaurantId, cashierId, storedPricing) {
+    async checkoutInTransaction(tx, data, restaurantId, cashierId, storedPricing, kitchenItemsBeforeCheckout) {
         if (!restaurantId || typeof data?.billNumber !== 'string' || !data.billNumber || typeof data.orderNumber !== 'string' || !data.orderNumber)
             throw new common_1.BadRequestException('Bill and order identifiers are required');
         const existingBill = await tx.bill.findUnique({ where: { restaurantId_billNumber: { restaurantId, billNumber: data.billNumber } }, include: { order: true } });
         if (existingBill) {
             if (existingBill.order.orderNumber !== data.orderNumber)
                 throw new common_1.BadRequestException('Bill identifier is already used by another order');
-            return existingBill;
+            return { ...existingBill, checkoutPrint: await this.printQueue.checkoutPlan(tx, restaurantId, existingBill.id) };
         }
         const cashier = await tx.user.findUnique({ where: { id: cashierId } });
         if (!cashier?.isActive || cashier.restaurantId !== restaurantId)
@@ -341,7 +340,7 @@ let BillingService = class BillingService {
             (0, financial_1.ensurePersistedItemsPresent)(existingOrder.items, lines.map(i => ({ ...i, productId: i.product.id })));
         }
         const status = existingOrder?.status || (data.items.some((item) => item.status === 'NEW') ? 'COOKING' : 'SERVED');
-        const billedItems = lines.map(i => ({ id: (0, crypto_1.randomUUID)(), productId: i.product.id, quantity: i.quantity, price: i.price, notes: i.notes, addons: JSON.stringify(i.addons), status: status === 'COOKING' ? 'SENT' : 'SERVED' }));
+        const billedItems = lines.map(i => ({ id: (0, crypto_1.randomUUID)(), productId: i.product.id, quantity: i.quantity, price: i.price, notes: i.notes, variant: i.variant || null, addons: JSON.stringify(i.addons), status: status === 'COOKING' ? 'SENT' : 'SERVED' }));
         const orderValues = { status, totalAmount: subtotal, discount, tableId: table?.id || null, orderType, items: { create: billedItems } };
         const order = existingOrder
             ? await tx.order.update({ where: { id: existingOrder.id }, data: { ...orderValues, items: { deleteMany: {}, ...orderValues.items } } })
@@ -360,7 +359,7 @@ let BillingService = class BillingService {
             const refundSgst = index === lines.length - 1 ? roundMoney(sgst - allocatedSgst) : roundMoney(lineTax / 2);
             allocatedCgst = roundMoney(allocatedCgst + refundCgst);
             allocatedSgst = roundMoney(allocatedSgst + refundSgst);
-            snapshots.push({ id: billedItems[index].id, productId: line.product.id, name: line.product.name, price: line.price, quantity: line.quantity, gstRate: line.product.gstRate, notes: line.notes, addons: line.addons, refundTotal, refundCgst, refundSgst, recipe: recipe.map(r => ({ inventoryItemId: r.inventoryItemId, quantity: r.quantity, costPrice: r.costPrice })) });
+            snapshots.push({ id: billedItems[index].id, productId: line.product.id, name: line.product.name, variant: line.variant || null, price: line.price, quantity: line.quantity, gstRate: line.product.gstRate, notes: line.notes, addons: line.addons, refundTotal, refundCgst, refundSgst, recipe: recipe.map(r => ({ inventoryItemId: r.inventoryItemId, quantity: r.quantity, costPrice: r.costPrice })) });
         }
         const saved = await tx.bill.create({ data: { restaurantId, billNumber: data.billNumber, orderId: order.id, orderType, subtotal, discount, cgst, sgst, grandTotal, deliveryFee, paymentMethod, tenders: JSON.stringify(tenders), invoiceItems: JSON.stringify(snapshots), cashierId, customerName: data.customerName || null, customerPhone: data.customerPhone || null, waiterName: data.waiter || null } });
         if (tenders.CREDIT > 0 && (!data.customerName?.trim() || !data.customerPhone?.trim()))
@@ -376,9 +375,8 @@ let BillingService = class BillingService {
             await this.stockPolicy.consume(tx, snapshots, cashier, 'checkout', data.billNumber, order.id, data.stockAuthorization);
         if (table)
             await tx.table.update({ where: { id: table.id }, data: { status: 'AVAILABLE', currentOrderId: null } });
-        await this.printQueue.receipt(tx, restaurantId, saved, { ...order, table }, cashier.name, true, `receipt:${saved.id}`, false, cashierId);
         const remaining = new Map();
-        for (const item of existingOrder?.items || []) {
+        for (const item of kitchenItemsBeforeCheckout ?? existingOrder?.items ?? []) {
             const signature = (0, print_document_1.kitchenSignature)(item);
             remaining.set(signature, (remaining.get(signature) || 0) + item.quantity);
         }
@@ -391,8 +389,8 @@ let BillingService = class BillingService {
         });
         if ([...remaining.values()].some(quantity => quantity > 0))
             throw new common_1.BadRequestException('Cooking instructions for already-sent food changed. Reload the latest order before payment.');
-        await this.printQueue.kitchen(tx, restaurantId, `checkout:${saved.id}`, { reference: order.orderNumber, orderType, table: table?.tableNumber, items: unsent }, cashierId);
-        return saved;
+        const checkoutPrint = await this.printQueue.checkout(tx, restaurantId, saved, { ...order, table }, cashier.name, cashierId, unsent, settings.checkoutReceiptAndKot === true);
+        return { ...saved, checkoutPrint };
     }
     async getDailyDashboardSummary(restaurantId) {
         const { start, end } = (0, date_util_1.getBusinessDayBounds)();

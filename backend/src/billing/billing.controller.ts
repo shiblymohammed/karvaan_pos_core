@@ -4,6 +4,7 @@ import { WorkflowService } from './workflow.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { GetUser } from '../auth/get-user.decorator';
 import { ADMIN_ROLES, Roles, RolesGuard } from '../auth/roles.guard';
+import { CreateOrderDto, SettleBillDto } from './dto/billing.dto';
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('billing')
@@ -55,7 +56,7 @@ export class BillingController {
 
   @Post('order')
   @Roles(...ADMIN_ROLES, 'CASHIER', 'WAITER')
-  async createOrder(@Body() dto: any, @GetUser() user: any) {
+  async createOrder(@Body() dto: CreateOrderDto, @GetUser() user: any) {
     if (!user.restaurantId) throw new UnauthorizedException('No restaurant context');
     return this.billingService.createOrder({ ...dto, restaurantId: user.restaurantId, waiterId: user.id });
   }
@@ -68,7 +69,7 @@ export class BillingController {
 
   @Post('settle')
   @Roles(...ADMIN_ROLES, 'CASHIER')
-  async settleBill(@Body() dto: { orderId: string; paymentMethod: 'CASH' | 'CARD' | 'UPI' | 'SPLIT'; discount?: number }, @GetUser() user: any) {
+  async settleBill(@Body() dto: SettleBillDto, @GetUser() user: any) {
     if (!user.restaurantId) throw new UnauthorizedException('No restaurant context');
     return this.billingService.settleBill(dto, user.restaurantId, user.id); // Passing cashierId
   }

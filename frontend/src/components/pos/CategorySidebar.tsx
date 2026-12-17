@@ -1,6 +1,7 @@
 import React from 'react';
 import { resolveMediaUrl } from '../../services/mediaUrl';
-import * as Icons from 'lucide-react';
+import { Tag } from 'lucide-react';
+import { getMenuIcon } from '../shared/menuIcons';
 import { useMenuStore } from '../../store/useMenuStore';
 import { motion, LayoutGroup } from 'framer-motion';
 
@@ -49,7 +50,7 @@ export const CategorySidebar: React.FC<CategorySidebarProps> = React.memo(({ act
                   {cat.imageUrl ? (
                     <img src={resolveMediaUrl(cat.imageUrl)} alt={cat.name} loading="lazy" decoding="async" className="w-full h-full object-cover rounded-[4px] md:rounded-md shadow-sm" />
                   ) : (
-                    cat.iconName ? React.createElement((Icons as any)[cat.iconName] || Icons.Tag, { className: `w-3.5 h-3.5 md:w-5 md:h-5 transition-colors ${isActive ? 'text-white' : 'text-slate-500 group-hover/btn:text-slate-700'}` }) : <span className="text-[13px] md:text-xl leading-none">{cat.emoji || '🍽️'}</span>
+                    cat.iconName ? React.createElement(getMenuIcon(cat.iconName, Tag), { className: `w-3.5 h-3.5 md:w-5 md:h-5 transition-colors ${isActive ? 'text-white' : 'text-slate-500 group-hover/btn:text-slate-700'}` }) : <span className="text-[13px] md:text-xl leading-none">{cat.emoji || '🍽️'}</span>
                   )}
                 </div>
                 

@@ -3,10 +3,9 @@ import { authorizedFetch } from './authFetch';
 
 /**
  * apiClient is an abstraction over standard fetch.
- * - NODE_SERVER: sends normal fetch request.
- * - WAITER_CLIENT: sends fetch request to the Android Master's IP.
- * - ANDROID_MASTER: intercepts the request and updates local Zustand stores directly, 
- *                   bypassing HTTP entirely.
+ * - NODE_SERVER: sends normal fetch requests to the local or cloud NestJS backend.
+ * - WAITER_CLIENT: sends fetch requests to the configured restaurant backend IP.
+ * - ANDROID_MASTER (deprecated): rejected so legacy devices reconnect to a real backend.
  */
 export const apiClient = {
   get: async (endpoint: string) => {

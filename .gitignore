@@ -25,13 +25,15 @@ frontend/android/app/build/
 frontend/android/local.properties
 frontend/android/.idea/
 frontend/ios/
-frontend/src-tauri/target/
+desktopApp/target/
+desktopApp/bin/*.exe
 # Vite build cache artifacts
 frontend/*.mjs
 frontend/vite.config.ts.timestamp-*
 
 backend/node_modules/
 backend/dist/
+backend/dist-single/
 backend/backups/
 backend/uploads/
 backend/karvaan-pos.db
@@ -42,3 +44,8 @@ backend/prisma/dev.db
 backend/prisma/dev.db-journal
 backend/prisma/dev.db-shm
 backend/prisma/dev.db-wal
+
+# Marketing brochures and unrelated local assets
+*_brochure.pdf
+timebank_brochure.pdf
+kottakkal_timebank_*

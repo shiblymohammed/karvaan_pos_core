@@ -46,7 +46,6 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
-import { join } from 'path';
 import { json, urlencoded } from 'express';
 import { GlobalExceptionFilter } from './common/filters/global-exception.filter';
 import { upgradeLocalDatabase } from './prisma/upgrade-local';
@@ -71,16 +70,20 @@ async function bootstrap() {
     prefix: '/uploads/',
   });
 
+  const corsOrigin = process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean)
+    : '*';
   app.enableCors({
-    origin: '*',
+    origin: corsOrigin,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
     allowedHeaders: '*',
   });
 
-  app.use(json({ limit: '500mb' }));
-  app.use(urlencoded({ extended: true, limit: '500mb' }));
+  const bodyLimit = process.env.BODY_LIMIT || '10mb';
+  app.use(json({ limit: bodyLimit }));
+  app.use(urlencoded({ extended: true, limit: bodyLimit }));
 
-  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: false }));
+  app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }));
   app.enableShutdownHooks();
 
   // Apply the global exception filter to sanitize errors

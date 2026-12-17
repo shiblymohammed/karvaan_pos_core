@@ -19,6 +19,7 @@ const workflow_service_1 = require("./workflow.service");
 const jwt_auth_guard_1 = require("../auth/jwt-auth.guard");
 const get_user_decorator_1 = require("../auth/get-user.decorator");
 const roles_guard_1 = require("../auth/roles.guard");
+const billing_dto_1 = require("./dto/billing.dto");
 let BillingController = class BillingController {
     constructor(billingService, workflows) {
         this.billingService = billingService;
@@ -160,7 +161,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __param(1, (0, get_user_decorator_1.GetUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:paramtypes", [billing_dto_1.CreateOrderDto, Object]),
     __metadata("design:returntype", Promise)
 ], BillingController.prototype, "createOrder", null);
 __decorate([
@@ -178,7 +179,7 @@ __decorate([
     __param(0, (0, common_1.Body)()),
     __param(1, (0, get_user_decorator_1.GetUser)()),
     __metadata("design:type", Function),
-    __metadata("design:paramtypes", [Object, Object]),
+    __metadata("design:paramtypes", [billing_dto_1.SettleBillDto, Object]),
     __metadata("design:returntype", Promise)
 ], BillingController.prototype, "settleBill", null);
 __decorate([

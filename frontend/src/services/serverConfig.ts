@@ -18,7 +18,7 @@
 
 const STORAGE_KEY = 'karvaan_server_url';
 const OP_MODE_KEY = 'karvaan_op_mode';
-export const DEFAULT_URL = 'https://wq8ss.aiccloud.online';
+export const DEFAULT_URL = (import.meta.env?.VITE_BACKEND_URL as string | undefined)?.trim() || 'http://localhost:3001';
 
 function isCapacitorApp(): boolean {
   if (typeof window === 'undefined') return false;
@@ -41,7 +41,11 @@ export function setOperatingMode(mode: OperatingMode): void {
 function getAutomaticServerUrl(): string | undefined {
   if (typeof window === 'undefined' || !window.location?.origin) return;
   const origin = window.location.origin;
-  if (/^https?:\/\//.test(origin) && !origin.includes('localhost') && !origin.includes('127.0.0.1')) return origin;
+  if (/^https?:\/\//.test(origin) && !origin.includes('localhost') && !origin.includes('127.0.0.1')) {
+    // When accessed via Vite dev/preview server on a LAN IP, point to the backend port instead of Vite.
+    if (/:(5173|4173)$/.test(origin)) return origin.replace(/:(5173|4173)$/, ':3001');
+    return origin;
+  }
 }
 
 export function getServerUrl(): string {
@@ -53,13 +57,13 @@ export function getServerUrl(): string {
   // 1. Env variable (set at build time for VPS / production)
   const envUrl = import.meta.env.VITE_BACKEND_URL as string | undefined;
   if (envUrl && envUrl.trim()) {
-    return envUrl.trim().replace(/^http:\/\/wq8ss\.aiccloud\.online/, 'https://wq8ss.aiccloud.online');
+    return envUrl.trim();
   }
 
   // 2. Runtime config set via Setup Screen
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored && stored.trim()) {
-    return stored.trim().replace(/^http:\/\/wq8ss\.aiccloud\.online/, 'https://wq8ss.aiccloud.online');
+    return stored.trim();
   }
 
   // 3. Cloud web deployment: if loaded via domain or IP in browser, default to same origin

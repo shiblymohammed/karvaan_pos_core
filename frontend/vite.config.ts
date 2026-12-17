@@ -60,6 +60,20 @@ export default defineConfig({
         }
       : true,
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('recharts') || id.includes('d3-')) return 'vendor-charts';
+          if (id.includes('leaflet')) return 'vendor-maps';
+          if (id.includes('framer-motion')) return 'vendor-motion';
+          if (id.includes('socket.io-client') || id.includes('engine.io-client')) return 'vendor-socket';
+          if (id.includes('react-dom') || id.includes('react-router') || id.includes('/react/')) return 'vendor-react';
+        },
+      },
+    },
+  },
   // Tauri needs access to environment variables from the backend
   envPrefix: ['VITE_', 'TAURI_ENV_'],
 });

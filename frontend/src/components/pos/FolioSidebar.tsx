@@ -10,9 +10,10 @@ import { FolioHeader } from './FolioHeader';
 import { FolioFooter } from './FolioFooter';
 import { FolioItemCard } from './FolioItemCard';
 import { EmptyCartState } from './EmptyCartState';
-import { PaymentMethod } from '../SettlementModal';
+import { PaymentMethod } from '../modals/SettlementModal';
 import { CheckCircle2, Utensils, ChevronLeft, ChevronRight } from 'lucide-react';
 import { ConfirmModal } from '../shared/ConfirmModal';
+import { calculatePosTotals } from './posTotals';
 
 interface FolioSidebarProps {
   isMobileCartOpen: boolean;
@@ -60,32 +61,21 @@ export const FolioSidebar: React.FC<FolioSidebarProps> = ({
   const { discounts: predefinedDiscounts } = useSettingsStore();
   const activeWaiters = getActiveWaiters();
 
-  // Calculations
-  const subtotal = items.reduce((sum, item) => {
-    const addonTotal = item.addons?.reduce((a: any, addon: any) => a + addon.price, 0) || 0;
-    return sum + (item.price + addonTotal) * item.quantity;
-  }, 0);
-
-  let floorSurcharge = 0;
+  const { subtotal, floorSurcharge, appliedParcelCharge, cgst, sgst, grandTotal } = calculatePosTotals({
+    items,
+    discount,
+    orderType,
+    parcelChargeAmount: useSettingsStore.getState().parcelChargeAmount || 0,
+    selectedTableId,
+    tables,
+    floors,
+  });
   let floorSurchargeLabel = '';
   if (selectedTableId) {
     const table = tables.find(t => t.id === selectedTableId);
-    if (table) {
-      const floor = floors.find(f => f.id === table.floorId);
-      if (floor && floor.surchargeValue > 0) {
-        floorSurchargeLabel = `${floor.name} (${floor.zone})`;
-        floorSurcharge = floor.surchargeType === 'PERCENTAGE' 
-          ? (subtotal * floor.surchargeValue) / 100 
-          : floor.surchargeValue;
-      }
-    }
+    const floor = table ? floors.find(f => f.id === table.floorId) : undefined;
+    if (floor && floor.surchargeValue > 0) floorSurchargeLabel = `${floor.name} (${floor.zone})`;
   }
-
-  const appliedParcelCharge = orderType === 'PARCEL' ? (useSettingsStore.getState().parcelChargeAmount || 0) : 0;
-  const totalGst = (subtotal - discount + floorSurcharge + appliedParcelCharge) * 0.05;
-  const cgst = totalGst / 2;
-  const sgst = totalGst / 2;
-  const grandTotal = Math.max(0, subtotal - discount + floorSurcharge + appliedParcelCharge + cgst + sgst);
 
   const getKitchenStatusBadge = (tableName: string | null, type?: string) => {
     let tableToMatch = type === 'PARCEL' ? '📦 Parcel' : type === 'DELIVERY' ? '🛵 Delivery' : (tableName || 'Takeaway');

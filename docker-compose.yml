@@ -15,6 +15,8 @@ services:
       - SUPER_ADMIN_USERNAME=${SUPER_ADMIN_USERNAME:-admin}
       - SUPER_ADMIN_PASSWORD=${SUPER_ADMIN_PASSWORD:?SUPER_ADMIN_PASSWORD must be set in .env}
       - CLOUDINARY_URL=${CLOUDINARY_URL:-}
+      - CORS_ORIGIN=${CORS_ORIGIN:-*}
+      - BODY_LIMIT=${BODY_LIMIT:-10mb}
     volumes:
       - karvaan_data:/app/data
     healthcheck:

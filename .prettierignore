@@ -1,0 +1,12 @@
+node_modules/
+dist/
+dist-single/
+build/
+target/
+android/
+*.pdf
+*.db
+*.db-wal
+*.db-shm
+*.lock
+package-lock.json

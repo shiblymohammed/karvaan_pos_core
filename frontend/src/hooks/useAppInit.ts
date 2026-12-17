@@ -4,7 +4,6 @@ import { useSettingsStore, resetSessionSettings } from '../store/useSettingsStor
 import { useMenuStore } from '../store/useMenuStore';
 import { initSocketListeners, socket, startMasterSyncPolling, stopMasterSyncPolling } from '../services/socket';
 import { isServerConfigured, getOperatingMode } from '../services/serverConfig';
-import { startAndroidMasterServer, stopAndroidMasterServer } from '../services/localServer';
 import { hydrateTenantStores } from '../store/tenantSession';
 import { initializeCatalogConfig, suspendCatalogConfig } from '../store/catalogConfig';
 import { initializeInventorySync, suspendInventorySync } from '../store/useInventoryStore';
@@ -92,18 +91,12 @@ export function useAppInit() {
     return () => clearInterval(timer);
   }, []);
 
-  // Start Android master server or waiter polling
+  // Start waiter polling if running as a waiter client
   useEffect(() => {
-    if (!showSetup) {
-      const mode = getOperatingMode();
-      if (mode === 'ANDROID_MASTER') {
-        startAndroidMasterServer();
-      } else if (mode === 'WAITER_CLIENT') {
-        startMasterSyncPolling();
-      }
+    if (!showSetup && getOperatingMode() === 'WAITER_CLIENT') {
+      startMasterSyncPolling();
     }
     return () => {
-      stopAndroidMasterServer();
       stopMasterSyncPolling();
     };
   }, [showSetup]);

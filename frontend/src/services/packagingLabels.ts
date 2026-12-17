@@ -1,5 +1,5 @@
 import { useSettingsStore } from '../store/useSettingsStore';
-import { printLayoutSample } from '../components/PrintLayoutPreview';
+import { printLayoutSample } from '../components/printing/PrintLayoutPreview';
 
 /** Fixed browser/driver layouts for item and bag labels; textContent keeps order text inert. */
 export async function printPackagingLabels(kind: 'CUP' | 'BAG', bill: any, width: 58 | 80) {

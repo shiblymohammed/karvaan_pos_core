@@ -1,7 +1,7 @@
 import React from 'react';
 import { useCartStore } from '../../store/cartStore';
 import { Check, Bike, Package, UtensilsCrossed, Printer, QrCode } from 'lucide-react';
-import { PaymentMethod } from '../SettlementModal';
+import { PaymentMethod } from '../modals/SettlementModal';
 import { DiscountSelector } from './DiscountSelector';
 import { PaymentGrid } from './PaymentGrid';
 

@@ -1,14 +1,15 @@
 import React, { Suspense } from 'react';
-import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { useAppInit } from './hooks/useAppInit';
 import { useAuthStore } from './store/useAuthStore';
 import { useSettingsStore } from './store/useSettingsStore';
 import { useFullscreen } from './hooks/useFullscreen';
 import { AppLayout } from './components/layout/AppLayout';
-import { ToastContainer } from './components/ToastContainer';
-import { PendingActionsBanner } from './components/PendingActionsBanner';
+import { ErrorBoundary } from './components/system/ErrorBoundary';
+import { ToastContainer } from './components/system/ToastContainer';
+import { PendingActionsBanner } from './components/system/PendingActionsBanner';
 import { SetupScreen } from './screens/SetupScreen';
-import { PWAInstallPrompt } from './components/PWAInstallPrompt';
+import { PWAInstallPrompt } from './components/system/PWAInstallPrompt';
 
 // Re-export ScreenType from shared path constants so nothing downstream breaks
 export type { ScreenType } from './components/layout/screenPaths';
@@ -18,7 +19,6 @@ const POSScreen = React.lazy(() => import('./screens/POSScreen').then(m => ({ de
 const TableMapScreen = React.lazy(() => import('./screens/TableMapScreen').then(m => ({ default: m.TableMapScreen })));
 const KDSScreen = React.lazy(() => import('./screens/KDSScreen').then(m => ({ default: m.KDSScreen })));
 const QueueScreen = React.lazy(() => import('./screens/QueueScreen').then(m => ({ default: m.QueueScreen })));
-const AdminInventoryScreen = React.lazy(() => import('./screens/Admin/AdminInventoryScreen').then(m => ({ default: m.AdminInventoryScreen })));
 const QROrderScreen = React.lazy(() => import('./screens/QROrderScreen').then(m => ({ default: m.QROrderScreen })));
 const AdminPortalScreen = React.lazy(() => import('./screens/AdminPortalScreen').then(m => ({ default: m.AdminPortalScreen })));
 const AdminDashboard = React.lazy(() => import('./screens/Admin/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
@@ -117,22 +117,24 @@ export const App: React.FC = () => {
 
   // ─── MAIN AUTHENTICATED APP ───────────────────────────────────────────────
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route path="/app/pos" element={<POSScreen />} />
-        <Route path="/app/tables" element={<TableMapScreen />} />
-        <Route path="/app/kds" element={<KDSScreen />} />
-        <Route path="/app/queue" element={<QueueScreen />} />
-        <Route path="/app/parcel" element={<ParcelBoardScreen />} />
-        <Route path="/app/delivery" element={<DeliveryDispatchScreen />} />
-        <Route path="/app/qr" element={<QROrderScreen />} />
-        <Route path="/app/dashboard" element={<AdminDashboard />} />
-        <Route path="/app/customers" element={<AdminCustomerScreen />} />
-        <Route path="/app/inventory" element={<Navigate to="/app/admin" replace />} />
-        <Route path="/app/admin" element={<AdminPortalScreen />} />
-        {/* Catch-all → default screen */}
-        <Route path="*" element={<Navigate to={defaultPath} replace />} />
-      </Route>
-    </Routes>
+    <ErrorBoundary fallbackTitle="Screen failed to render">
+      <Routes>
+        <Route element={<AppLayout />}>
+          <Route path="/app/pos" element={<POSScreen />} />
+          <Route path="/app/tables" element={<TableMapScreen />} />
+          <Route path="/app/kds" element={<KDSScreen />} />
+          <Route path="/app/queue" element={<QueueScreen />} />
+          <Route path="/app/parcel" element={<ParcelBoardScreen />} />
+          <Route path="/app/delivery" element={<DeliveryDispatchScreen />} />
+          <Route path="/app/qr" element={<QROrderScreen />} />
+          <Route path="/app/dashboard" element={<AdminDashboard />} />
+          <Route path="/app/customers" element={<AdminCustomerScreen />} />
+          <Route path="/app/inventory" element={<Navigate to="/app/admin" replace />} />
+          <Route path="/app/admin" element={<AdminPortalScreen />} />
+          {/* Catch-all → default screen */}
+          <Route path="*" element={<Navigate to={defaultPath} replace />} />
+        </Route>
+      </Routes>
+    </ErrorBoundary>
   );
 };

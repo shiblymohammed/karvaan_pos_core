@@ -1,0 +1,193 @@
+import React, { useEffect, useState } from 'react';
+import { Printer, Check, Loader2, Zap, ChevronDown } from 'lucide-react';
+import {
+  listSerialPorts,
+  kickCashDrawer,
+  buildBillReceipt,
+  printReceipt,
+} from '../../services/tauriCommands';
+import { getPrinterProfile, savePrinterProfile } from '../../services/printerProfile';
+import { receiptLogoBytes } from '../../services/receiptLogo';
+import { toast } from '../../store/useToastStore';
+
+interface DesktopSerialPrinterSectionProps {
+  restaurantName: string;
+  receiptLogo?: string;
+  paperWidth: 58 | 80;
+  useRawBT: boolean;
+}
+
+export const DesktopSerialPrinterSection: React.FC<DesktopSerialPrinterSectionProps> = ({
+  restaurantName,
+  receiptLogo,
+  paperWidth,
+  useRawBT,
+}) => {
+  const [ports, setPorts] = useState<string[]>([]);
+  const [receiptPort, setReceiptPort] = useState(getPrinterProfile().receiptPort || '');
+  const [drawerPort, setDrawerPort] = useState(getPrinterProfile().drawerPort || '');
+  const [scanning, setScanning] = useState(false);
+  const [testStatus, setTestStatus] = useState<'idle' | 'ok' | 'fail'>('idle');
+  const [testMsg, setTestMsg] = useState('');
+
+  const scanPorts = async () => {
+    setScanning(true);
+    const found = await listSerialPorts();
+    setPorts(found);
+    setScanning(false);
+  };
+
+  useEffect(() => {
+    void scanPorts();
+  }, []);
+
+  const savePorts = () => {
+    savePrinterProfile({
+      ...getPrinterProfile(),
+      receiptPort,
+      drawerPort,
+      useRawBT,
+      browserPaperWidth: paperWidth,
+    });
+    toast.success('Printer settings saved!');
+  };
+
+  const testPrint = async () => {
+    if (!receiptPort) {
+      alert('Select a receipt printer port first');
+      return;
+    }
+    setTestStatus('idle');
+    try {
+      const bytes = buildBillReceipt({
+        logoBytes: await receiptLogoBytes(receiptLogo),
+        restaurantName: restaurantName || 'Karvaan POS',
+        billNumber: 'TEST-001',
+        orderType: 'TEST PRINT',
+        items: [
+          { name: 'Test Item 1', qty: 1, price: 100 },
+          { name: 'Test Item 2', qty: 2, price: 50 },
+        ],
+        subtotal: 200,
+        discount: 0,
+        gst: 10,
+        grandTotal: 210,
+        paymentMethod: 'CASH',
+        cashier: 'Admin',
+        time: new Date().toLocaleTimeString(),
+      });
+      const result = await printReceipt(receiptPort, bytes);
+      setTestStatus('ok');
+      setTestMsg(result);
+    } catch (e: any) {
+      setTestStatus('fail');
+      setTestMsg(e.message || String(e));
+    }
+  };
+
+  const testDrawer = async () => {
+    if (!drawerPort) {
+      alert('Select a cash drawer port first');
+      return;
+    }
+    try {
+      await kickCashDrawer(drawerPort);
+      alert('Cash drawer triggered successfully!');
+    } catch (e: any) {
+      alert(`Cash drawer error: ${e.message}`);
+    }
+  };
+
+  return (
+    <div className="bg-pos-card rounded-2xl border border-pos-border p-5 space-y-5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
+            <Printer className="h-4 w-4 text-purple-600" />
+          </div>
+          <div>
+            <h3 className="text-base font-black text-pos-text">Physical Printer & Cash Drawer</h3>
+            <p className="text-xs font-bold text-pos-text-muted">Configure desktop USB COM / Serial ports</p>
+          </div>
+        </div>
+        <button
+          onClick={scanPorts}
+          disabled={scanning}
+          className="flex items-center gap-1.5 px-3 py-1.5 bg-pos-sidebar border border-pos-border rounded-lg text-xs font-black text-pos-text-muted hover:text-pos-text cursor-pointer transition-colors"
+        >
+          <Loader2 className={`h-3.5 w-3.5 ${scanning ? 'animate-spin' : ''}`} />
+          {scanning ? 'Scanning...' : 'Scan Ports'}
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-xs font-black text-pos-text-muted uppercase tracking-wider">
+          Receipt Printer Port
+        </label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <select
+              value={receiptPort}
+              onChange={(e) => setReceiptPort(e.target.value)}
+              className="w-full appearance-none pl-3 pr-8 py-2.5 bg-pos-input border border-pos-border rounded-xl text-pos-text text-sm font-bold focus:outline-none focus:border-pos-accent cursor-pointer"
+            >
+              <option value="">— Select Port —</option>
+              {ports.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-pos-text-muted pointer-events-none" />
+          </div>
+          <button
+            onClick={testPrint}
+            className="px-4 py-2.5 bg-purple-500 hover:bg-purple-600 text-white font-black rounded-xl text-sm cursor-pointer transition-colors flex items-center gap-1.5"
+          >
+            <Printer className="h-3.5 w-3.5" /> Test Print
+          </button>
+        </div>
+        {testStatus === 'ok' && <p className="text-xs font-bold text-emerald-600">✓ {testMsg}</p>}
+        {testStatus === 'fail' && <p className="text-xs font-bold text-rose-500">✗ {testMsg}</p>}
+        <p className="text-xs font-bold text-pos-text-muted">Typically COM3 or COM4 for USB receipt printers</p>
+      </div>
+
+      <div className="space-y-2">
+        <label className="text-xs font-black text-pos-text-muted uppercase tracking-wider">
+          Cash Drawer Port
+        </label>
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <select
+              value={drawerPort}
+              onChange={(e) => setDrawerPort(e.target.value)}
+              className="w-full appearance-none pl-3 pr-8 py-2.5 bg-pos-input border border-pos-border rounded-xl text-pos-text text-sm font-bold focus:outline-none focus:border-pos-accent cursor-pointer"
+            >
+              <option value="">— Same as Printer / Select Port —</option>
+              {ports.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-pos-text-muted pointer-events-none" />
+          </div>
+          <button
+            onClick={testDrawer}
+            className="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white font-black rounded-xl text-sm cursor-pointer transition-colors flex items-center gap-1.5"
+          >
+            <Zap className="h-3.5 w-3.5" /> Test Kick
+          </button>
+        </div>
+        <p className="text-xs font-bold text-pos-text-muted">Most drawers share the same COM port as the printer</p>
+      </div>
+
+      <button
+        onClick={savePorts}
+        className="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold rounded-xl transition-all cursor-pointer flex items-center justify-center gap-2 text-sm"
+      >
+        <Check className="h-4 w-4" /> Save Printer Settings
+      </button>
+    </div>
+  );
+};

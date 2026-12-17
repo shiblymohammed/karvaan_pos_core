@@ -36,6 +36,12 @@ jobs:
       - name: Audit production frontend dependencies
         run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
+      - name: Lint backend
+        run: npm run lint
+        working-directory: backend
+      - name: Lint frontend
+        run: npm run lint
+        working-directory: frontend
       - name: Build backend
         run: npm run build
         working-directory: backend

@@ -5,7 +5,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { navItems } from './Sidebar';
 import { SCREEN_PATHS, type ScreenType } from './screenPaths';
-import { AndroidAppDownload } from '../AndroidAppDownload';
+import { AndroidAppDownload } from '../system/AndroidAppDownload';
 
 interface MobileMoreDrawerProps {
   isOpen: boolean;

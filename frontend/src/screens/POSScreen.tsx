@@ -1,35 +1,25 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { ChevronUp } from 'lucide-react';
 import { createId } from '../services/createId';
-import { StockApprovalDialog, StockApprovalRequest } from '../components/StockApprovalDialog';
-import { motion, LayoutGroup } from 'framer-motion';
-import {
-  ChevronUp
-} from 'lucide-react';
+import { StockApprovalRequest } from '../components/modals/StockApprovalDialog';
 import { useMenuStore } from '../store/useMenuStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCartStore } from '../store/cartStore';
-import { useLedgerStore } from '../store/useLedgerStore';
 import { useTableStore } from '../store/useTableStore';
 import { useKdsStore } from '../store/useKdsStore';
-import { useStaffStore } from '../store/useStaffStore';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { toast } from '../store/useToastStore';
-import { useAddonStore, PaidAddon } from '../store/useAddonStore';
 import { useDeliveryStore } from '../store/useDeliveryStore';
-import { useInventoryStore } from '../store/useInventoryStore';
-import { CustomerSelectModal } from '../components/CustomerSelectModal';
-import { MapPickerModal } from '../components/MapPickerModal';
-import SettlementModal, { PaymentMethod, TenderState } from '../components/SettlementModal';
+import { PaymentMethod, TenderState } from '../components/modals/SettlementModal';
 import { autoPrintCheckoutReceipt, autoPrintKotReceipt } from '../services/quickPrint';
 import { isCapacitor } from '../services/bluetoothPrinter';
 import { FolioSidebar } from '../components/pos/FolioSidebar';
-import { ReturnOrderModal, ReturnOrderData } from '../components/ReturnOrderModal';
-import { ManagerAuthModal } from '../components/ManagerAuthModal';
-import { ReceiptModal } from '../components/pos/ReceiptModal';
-import { CustomizeItemModal } from '../components/pos/CustomizeItemModal';
-import { StandaloneAddonModal } from '../components/pos/StandaloneAddonModal';
+import { ReturnOrderData } from '../components/modals/ReturnOrderModal';
 import { ParkedOrdersView } from '../components/pos/ParkedOrdersView';
 import { MenuCatalogue } from '../components/pos/MenuCatalogue';
+import { POSModals } from '../components/pos/POSModals';
+import { calculatePosTotals } from '../components/pos/posTotals';
 import { emitSettleBill } from '../services/socket';
 import { getTerminalId } from '../services/serverConfig';
 import { getPrinterProfile } from '../services/printerProfile';
@@ -39,17 +29,14 @@ export const POSScreen: React.FC = () => {
   const shortcutActions = React.useRef({ kitchen: () => {}, prebill: () => {} });
   const {
     items, selectedTableId, selectedTableName, selectedWaiter,
-    discount, heldOrders, customer, isOffline,
-    orderType, deliveryAddress, deliveryFee,
-    addItem, removeItemByIndex, updateQuantityByIndex, setTable, setWaiter,
-    holdCurrentOrder, resumeOrder, clearCart, updateItemNoteByIndex, sendKot,
-    isMobileCartOpen, setIsMobileCartOpen,
-    setDiscount, setCustomer, setOrderType, setDeliveryAddress, setDeliveryFee,
-    currentOrderNumber,
+    discount, heldOrders, customer, orderType, deliveryAddress, deliveryFee,
+    addItem, holdCurrentOrder, clearCart, sendKot,
+    isMobileCartOpen, setIsMobileCartOpen, setCustomer, setOrderType, setDeliveryAddress,
   } = useCartStore();
 
   const { tables, floors, setTableStatus } = useTableStore();
-  const { notes: predefinedNotes, discounts: predefinedDiscounts, orderPrefix, parcelChargeAmount, operatingMode } = useSettingsStore();
+  const { orderPrefix, parcelChargeAmount, operatingMode } = useSettingsStore();
+  const { currentUser } = useAuthStore();
 
   React.useEffect(() => {
     if (operatingMode === 'CLOUD_KITCHEN' && orderType !== 'DELIVERY' && orderType !== 'PARCEL') {
@@ -59,12 +46,9 @@ export const POSScreen: React.FC = () => {
 
   React.useEffect(() => {
     const { serverRevision, products, fetchMenu } = useMenuStore.getState();
-    if (serverRevision < 0 || products.length === 0) {
-      void fetchMenu();
-    }
+    if (serverRevision < 0 || products.length === 0) void fetchMenu();
   }, []);
 
-  // ─── Modal / UI State ─────────────────────────────────────────────────────
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [showMapPicker, setShowMapPicker] = useState(false);
   const [receiptType, setReceiptType] = useState<'CHECKOUT' | 'PREBILL' | 'KOT' | null>(null);
@@ -74,7 +58,9 @@ export const POSScreen: React.FC = () => {
   const [managerAuthAction, setManagerAuthAction] = useState<{ isOpen: boolean; title: string; desc: string; onConfirm: (authBy: string) => void } | null>(null);
   const [showParkedOrders, setShowParkedOrders] = useState(false);
   const [stockApproval, setStockApproval] = useState<StockApprovalRequest | null>(null);
-  const cartOperation = useCartStore(state => state.isParking ? 'Saving parked order…' : state.isSendingKot ? 'Sending kitchen order…' : state.isResuming ? 'Opening saved order…' : '');
+  const cartOperation = useCartStore((state) =>
+    state.isParking ? 'Saving parked order…' : state.isSendingKot ? 'Sending kitchen order…' : state.isResuming ? 'Opening saved order…' : '',
+  );
   const [activeCategory, setActiveCategory] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchExpanded, setIsSearchExpanded] = useState(false);
@@ -88,43 +74,16 @@ export const POSScreen: React.FC = () => {
     isProcessing: false,
   });
 
-  const { currentUser } = useAuthStore();
-  const { entries: ledgerEntries } = useLedgerStore();
+  const { subtotal, cgst, sgst, grandTotal } = calculatePosTotals({
+    items,
+    discount,
+    orderType,
+    parcelChargeAmount: parcelChargeAmount || 0,
+    selectedTableId,
+    tables,
+    floors,
+  });
 
-  // ─── Totals ───────────────────────────────────────────────────────────────
-  const subtotal = items.reduce((sum, item) => {
-    const addonTotal = item.addons?.reduce((a: number, addon: any) => a + addon.price, 0) || 0;
-    return sum + (item.price + addonTotal) * item.quantity;
-  }, 0);
-
-  let floorSurcharge = 0;
-  let floorSurchargeLabel = '';
-  if (selectedTableId) {
-    const table = tables.find(t => t.id === selectedTableId);
-    if (table) {
-      const floor = floors.find(f => f.id === (table as any).floorId);
-      if (floor && (floor as any).surchargeValue > 0) {
-        floorSurchargeLabel = `${(floor as any).name} (${(floor as any).zone})`;
-        if ((floor as any).surchargeType === 'PERCENTAGE') {
-          floorSurcharge = (subtotal * (floor as any).surchargeValue) / 100;
-        } else {
-          floorSurcharge = (floor as any).surchargeValue;
-        }
-      }
-    }
-  }
-
-  const appliedParcelCharge = orderType === 'PARCEL' ? (parcelChargeAmount || 0) : 0;
-  const totalGst = Number((items.reduce((sum, item) =>
-    sum + (item.price + (item.addons?.reduce((s: number, a: any) => s + a.price, 0) || 0)) * item.quantity *
-    (1 - discount / (subtotal || 1)) *
-    (useMenuStore.getState().products.find(p => p.id === item.productId)?.gstRate ?? 5) / 100, 0
-  ) + (floorSurcharge + appliedParcelCharge) * 0.05).toFixed(2));
-  const cgst = Number((totalGst / 2).toFixed(2));
-  const sgst = Number((totalGst - cgst).toFixed(2));
-  const grandTotal = Number(Math.max(0, subtotal - discount + floorSurcharge + appliedParcelCharge + cgst + sgst).toFixed(2));
-
-  // ─── Global Keyboard Shortcuts ────────────────────────────────────────────
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (settleState.isProcessing || stockApproval || cartOperation) return;
@@ -149,8 +108,7 @@ export const POSScreen: React.FC = () => {
 
       if (e.key === 'F1') {
         e.preventDefault();
-        const hasNewItems = items.some(i => i.status === 'NEW');
-        if (hasNewItems) shortcutActions.current.kitchen();
+        if (items.some((i) => i.status === 'NEW')) shortcutActions.current.kitchen();
       } else if (e.key === 'F2') {
         e.preventDefault();
         if (items.length > 0) shortcutActions.current.prebill();
@@ -168,7 +126,6 @@ export const POSScreen: React.FC = () => {
     items, selectedTableId, receiptType,
   ]);
 
-  // ─── Checkout Handler ─────────────────────────────────────────────────────
   const handleCheckout = async (tenders: TenderState, stockAuthorization?: string) => {
     if (items.length === 0 || settleState.isProcessing) return;
 
@@ -178,7 +135,7 @@ export const POSScreen: React.FC = () => {
       return;
     }
 
-    setSettleState(prev => ({ ...prev, isProcessing: true }));
+    setSettleState((prev) => ({ ...prev, isProcessing: true }));
 
     const usedMethods = Object.entries(tenders).filter(([, amt]) => amt > 0);
     const primaryMethod = usedMethods.length > 1 ? 'SPLIT' : usedMethods.length === 1 ? usedMethods[0][0] : 'CASH';
@@ -200,12 +157,27 @@ export const POSScreen: React.FC = () => {
     };
 
     useCartStore.setState({ checkoutBillNumber: billData.billNumber, currentOrderNumber: billData.orderNumber });
-    const result = await emitSettleBill({ ...billData, stockAuthorization, orderType, tableId: selectedTableId, expectedOrderVersion: useCartStore.getState().orderVersion, customerName: customer?.name, customerPhone: customer?.phone });
+    const result = await emitSettleBill({
+      ...billData,
+      stockAuthorization,
+      orderType,
+      tableId: selectedTableId,
+      expectedOrderVersion: useCartStore.getState().orderVersion,
+      customerName: customer?.name,
+      customerPhone: customer?.phone,
+    });
 
     if (result.status === 'ERROR') {
-      setSettleState(prev => ({ ...prev, isProcessing: false }));
+      setSettleState((prev) => ({ ...prev, isProcessing: false }));
       if (result.reason === 'STOCK_APPROVAL_REQUIRED' && result.stockChallenge) {
-        setStockApproval({ stockChallenge: result.stockChallenge, shortages: result.shortages, onApproved: async authorization => { setStockApproval(null); await handleCheckout(tenders, authorization); } });
+        setStockApproval({
+          stockChallenge: result.stockChallenge,
+          shortages: result.shortages,
+          onApproved: async (authorization) => {
+            setStockApproval(null);
+            await handleCheckout(tenders, authorization);
+          },
+        });
         return;
       }
       toast.error(result.message || 'Checkout was not saved. Review pending actions.');
@@ -222,7 +194,7 @@ export const POSScreen: React.FC = () => {
         orderType: 'PARCEL',
         customerName: customer?.name || 'Walk-In Guest',
         customerPhone: customer?.phone || '',
-        items: items.map(i => ({ productId: i.productId, name: i.name, quantity: i.quantity, price: i.price, addons: i.addons, notes: i.notes, variantId: i.variantId, variantName: i.variantName })),
+        items: items.map((i) => ({ productId: i.productId, name: i.name, quantity: i.quantity, price: i.price, addons: i.addons, notes: i.notes, variantId: i.variantId, variantName: i.variantName })),
         subtotal, grandTotal,
         status: 'RECEIVED',
         paymentStatus: 'COLLECTED',
@@ -230,26 +202,41 @@ export const POSScreen: React.FC = () => {
       });
     }
 
-    // Checkout persists and broadcasts its kitchen ticket on the backend.
-    // Sending fire_order here would try to append items to an already settled sale.
-    if (selectedTableId && items.every(item => item.status === 'SENT')) {
+    if (selectedTableId && items.every((item) => item.status === 'SENT')) {
       useKdsStore.getState().clearTableTickets(selectedTableName || 'Takeaway');
     }
 
     const savedBill = result.status === 'OK' ? result.data : null;
     const invoiceItems = savedBill ? JSON.parse(savedBill.invoiceItems || 'null') : null;
-    const finalBillData = { ...billData, ...(savedBill ? { subtotal: savedBill.subtotal, discount: savedBill.discount, cgst: savedBill.cgst, sgst: savedBill.sgst, grandTotal: savedBill.grandTotal, method: savedBill.paymentMethod, tenders: JSON.parse(savedBill.tenders || '{}'), checkoutPrint: savedBill.checkoutPrint, items: invoiceItems ? receiptItemsFromSnapshot(invoiceItems) : billData.items } : {}), pendingConfirmation: result.status === 'QUEUED' };
+    const finalBillData = {
+      ...billData,
+      ...(savedBill
+        ? {
+            subtotal: savedBill.subtotal,
+            discount: savedBill.discount,
+            cgst: savedBill.cgst,
+            sgst: savedBill.sgst,
+            grandTotal: savedBill.grandTotal,
+            method: savedBill.paymentMethod,
+            tenders: JSON.parse(savedBill.tenders || '{}'),
+            checkoutPrint: savedBill.checkoutPrint,
+            items: invoiceItems ? receiptItemsFromSnapshot(invoiceItems) : billData.items,
+          }
+        : {}),
+      pendingConfirmation: result.status === 'QUEUED',
+    };
     setLastBill(finalBillData);
     setSettleState({ isOpen: false, method: 'CASH', isProcessing: false });
     clearCart();
-    void autoPrintCheckoutReceipt(finalBillData, orderType).then(printed => { if (!printed) setReceiptType('CHECKOUT'); });
-    toast.success("Bill #" + finalBillData.billNumber + " settled successfully (₹" + finalBillData.grandTotal.toFixed(2) + ")");
+    void autoPrintCheckoutReceipt(finalBillData, orderType).then((printed) => {
+      if (!printed) setReceiptType('CHECKOUT');
+    });
+    toast.success(`Bill #${finalBillData.billNumber} settled successfully (₹${finalBillData.grandTotal.toFixed(2)})`);
   };
 
-  // ─── Delivery Dispatch ────────────────────────────────────────────────────
-  const handleDispatchDelivery = async (isPrepaid: boolean = false, stockAuthorization?: string) => {
+  const handleDispatchDelivery = async (isPrepaid = false, stockAuthorization?: string) => {
     if (!items.length || settleState.isProcessing) return;
-    setSettleState(previous => ({ ...previous, isProcessing: true }));
+    setSettleState((previous) => ({ ...previous, isProcessing: true }));
     const identity = useCartStore.getState();
     const orderNumber = identity.currentOrderNumber || orderPrefix + '-' + createId();
     const billNumber = identity.checkoutBillNumber || 'DEL-' + createId();
@@ -259,49 +246,64 @@ export const POSScreen: React.FC = () => {
       orderNumber, billNumber, orderType: 'DELIVERY', stockAuthorization,
       customerName: customer?.name || 'Guest', customerPhone: customer?.phone || '',
       deliveryAddress: deliveryAddress || '', deliveryFee: deliveryFee || 0,
-      items: items.map(item => ({ productId: item.productId, name: item.name, quantity: item.quantity, price: item.price, notes: item.notes, addons: item.addons, variantId: item.variantId, variantName: item.variantName })),
+      items: items.map((item) => ({ productId: item.productId, name: item.name, quantity: item.quantity, price: item.price, notes: item.notes, addons: item.addons, variantId: item.variantId, variantName: item.variantName })),
       subtotal, discount, grandTotal: total, status: 'RECEIVED',
       paymentStatus: isPrepaid ? 'COLLECTED' : 'PENDING', paymentMethod: isPrepaid ? 'UPI' : 'CASH',
       waiterName: selectedWaiter || undefined,
     });
-    setSettleState(previous => ({ ...previous, isProcessing: false }));
+    setSettleState((previous) => ({ ...previous, isProcessing: false }));
     if (result.status === 'ERROR') {
-      if (result.reason === 'STOCK_APPROVAL_REQUIRED' && result.stockChallenge) setStockApproval({ stockChallenge: result.stockChallenge, shortages: result.shortages, onApproved: async authorization => { setStockApproval(null); await handleDispatchDelivery(isPrepaid, authorization); } });
-      else toast.error(result.message || 'Delivery was not saved');
+      if (result.reason === 'STOCK_APPROVAL_REQUIRED' && result.stockChallenge) {
+        setStockApproval({
+          stockChallenge: result.stockChallenge,
+          shortages: result.shortages,
+          onApproved: async (authorization) => {
+            setStockApproval(null);
+            await handleDispatchDelivery(isPrepaid, authorization);
+          },
+        });
+      } else {
+        toast.error(result.message || 'Delivery was not saved');
+      }
       return;
     }
     if (result.status === 'QUEUED') toast.info('Delivery saved on this device; awaiting server confirmation.');
-    const finalDeliveryBill = { orderNumber, billNumber, table: 'Delivery', cashier: currentUser?.name || 'Staff', waiter: selectedWaiter || 'Dispatch', items: [...items], subtotal, discount, cgst, sgst, deliveryFee: deliveryFee || 0, grandTotal: total, method: isPrepaid ? 'UPI' : 'COD', customerName: customer?.name, customerPhone: customer?.phone, time: new Date().toLocaleTimeString(), date: new Date().toLocaleDateString(), pendingConfirmation: result.status === 'QUEUED', paymentPending: !isPrepaid, checkoutPrint: result.data?.checkoutPrint };
+    const finalDeliveryBill = {
+      orderNumber, billNumber, table: 'Delivery', cashier: currentUser?.name || 'Staff',
+      waiter: selectedWaiter || 'Dispatch', items: [...items], subtotal, discount, cgst, sgst,
+      deliveryFee: deliveryFee || 0, grandTotal: total, method: isPrepaid ? 'UPI' : 'COD',
+      customerName: customer?.name, customerPhone: customer?.phone,
+      time: new Date().toLocaleTimeString(), date: new Date().toLocaleDateString(),
+      pendingConfirmation: result.status === 'QUEUED', paymentPending: !isPrepaid,
+      checkoutPrint: result.data?.checkoutPrint,
+    };
     setLastBill(finalDeliveryBill);
     clearCart();
     void autoPrintCheckoutReceipt(finalDeliveryBill, 'DELIVERY');
-    toast.success("Delivery #" + billNumber + " dispatched (₹" + total.toFixed(2) + ")");
+    toast.success(`Delivery #${billNumber} dispatched (₹${total.toFixed(2)})`);
   };
 
-  // ─── Pre-bill ─────────────────────────────────────────────────────────────
   const handlePrintPreBill = () => {
     if (items.length === 0) return;
     const termId = getTerminalId();
-    const billData = {
+    setLastBill({
       billNumber: `PRE-${termId}-${Math.floor(100000 + Math.random() * 900000)}`,
       orderNumber: `${orderPrefix}-${termId}-${Math.floor(1000 + Math.random() * 9000)}`,
       table: selectedTableName || 'Takeaway',
       cashier: currentUser?.name || 'System',
       waiter: selectedWaiter || 'Counter Staff',
-      items: items.map(i => ({ ...i, variantName: i.variantName, variant: i.variantName })),
+      items: items.map((i) => ({ ...i, variantName: i.variantName, variant: i.variantName })),
       customerName: customer?.name, customerPhone: customer?.phone,
       subtotal, discount, cgst, sgst, grandTotal,
       method: 'UNPAID', time: new Date().toLocaleTimeString(), date: new Date().toLocaleDateString(),
       tableId: selectedTableId,
-    };
-    setLastBill(billData);
+    });
     setReceiptType('PREBILL');
     if (selectedTableId) setTableStatus(selectedTableId, 'BILLED', grandTotal);
   };
 
-  // ─── KOT / KDS + Print ───────────────────────────────────────────────────
   const handleSendKitchen = async () => {
-    const newItems = items.filter(i => i.status === 'NEW');
+    const newItems = items.filter((i) => i.status === 'NEW');
     if (newItems.length === 0) return;
     const termId = getTerminalId();
     const kitchenOrderNumber = useCartStore.getState().currentOrderNumber || `${orderPrefix}-${termId}-${createId()}`;
@@ -312,7 +314,7 @@ export const POSScreen: React.FC = () => {
       table: selectedTableName || 'Takeaway',
       cashier: currentUser?.name || 'System',
       waiter: selectedWaiter || 'Counter Staff',
-      items: newItems.map(i => ({ name: i.name, quantity: i.quantity, notes: i.notes, addons: i.addons, variantName: i.variantName, variant: i.variantName })),
+      items: newItems.map((i) => ({ name: i.name, quantity: i.quantity, notes: i.notes, addons: i.addons, variantName: i.variantName, variant: i.variantName })),
       subtotal: 0, discount: 0, cgst: 0, sgst: 0, grandTotal: 0,
       method: 'KOT_PRINT', time: new Date().toLocaleTimeString(), date: new Date().toLocaleDateString(),
     };
@@ -320,25 +322,23 @@ export const POSScreen: React.FC = () => {
     if (!result || result.status === 'ERROR') return;
     if (result.status === 'QUEUED') { toast.info('Kitchen printing will be decided when the server confirms this order.'); return; }
     if (result.data?.printJobId) { toast.info('Kitchen ticket queued for the restaurant printer.'); return; }
-    if (isCapacitor()) {
-      void autoPrintKotReceipt(kotData);
-      return;
-    }
+    if (isCapacitor()) { void autoPrintKotReceipt(kotData); return; }
     if (!getPrinterProfile().browserKitchenPrint) return;
     setLastBill({ ...kotData, pendingConfirmation: false });
     setReceiptType('KOT');
   };
 
   shortcutActions.current = { kitchen: () => { void handleSendKitchen(); }, prebill: handlePrintPreBill };
-  // ─── Render ───────────────────────────────────────────────────────────────
+
   return (
     <div className="flex min-w-0 min-h-0 flex-col lg:flex-row h-full overflow-hidden bg-[linear-gradient(135deg,#ecfccb,#ede9fe_35%,#e0f2fe_65%,#ecfccb)] transition-colors duration-300 text-slate-800 pb-[72px] md:pb-0">
-      {cartOperation && <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40" role="status" aria-live="polite"><div className="rounded-2xl bg-white p-5 shadow-xl font-bold">{cartOperation}</div></div>}
+      {cartOperation && (
+        <div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/40" role="status" aria-live="polite">
+          <div className="rounded-2xl bg-white p-5 shadow-xl font-bold">{cartOperation}</div>
+        </div>
+      )}
 
-      {/* LEFT: Product Catalog or Parked Orders */}
       <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
-
-        {/* Notch Tabs (Desktop + Mobile) */}
         <div className="absolute top-1 left-1/2 -translate-x-1/2 z-40 w-max max-w-[94%]">
           <div className="flex items-center bg-white/80 backdrop-blur-xl p-1 rounded-full shadow-md border border-white/80 gap-1">
             <button
@@ -387,12 +387,13 @@ export const POSScreen: React.FC = () => {
           />
         )}
 
-        {/* Floating Mobile Cart Island - Positioned cleanly above MobileNav */}
         {!isMobileCartOpen && items.length > 0 && (
           <div className="lg:hidden fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] left-3 right-3 z-20 animate-in slide-in-from-bottom-6 duration-200">
             <div className="bg-[#0d212b]/95 backdrop-blur-md text-white p-2.5 px-3.5 rounded-2xl shadow-2xl flex items-center justify-between border border-white/10">
               <div className="flex flex-col">
-                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{items.length} Item{items.length !== 1 ? 's' : ''}</span>
+                <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
+                  {items.length} Item{items.length !== 1 ? 's' : ''}
+                </span>
                 <span className="text-base font-black text-[#b5ef85]">₹{grandTotal.toFixed(2)}</span>
               </div>
               <button
@@ -409,7 +410,6 @@ export const POSScreen: React.FC = () => {
         )}
       </div>
 
-      {/* RIGHT: Folio Sidebar */}
       <FolioSidebar
         isMobileCartOpen={isMobileCartOpen}
         setIsMobileCartOpen={setIsMobileCartOpen}
@@ -433,106 +433,67 @@ export const POSScreen: React.FC = () => {
         onDispatchDelivery={handleDispatchDelivery}
       />
 
-      {/* Settlement Modal */}
-      <SettlementModal
-        isOpen={settleState.isOpen}
-        onClose={() => { if (!settleState.isProcessing) setSettleState({ ...settleState, isOpen: false }); }}
-        onConfirm={handleCheckout}
-        isProcessing={settleState.isProcessing}
-        totalAmount={grandTotal}
-        initialMethod={settleState.method}
-        hasCustomer={!!customer}
+      <POSModals
+        settleState={settleState}
+        onCloseSettle={() => { if (!settleState.isProcessing) setSettleState({ ...settleState, isOpen: false }); }}
+        onConfirmCheckout={handleCheckout}
+        grandTotal={grandTotal}
+        customer={customer}
         onRequestCustomer={() => {
           setSettleState({ ...settleState, isOpen: false, isProcessing: false });
           setShowCustomerModal(true);
         }}
-      />
-
-      {/* Extracted Modals */}
-      {receiptType && lastBill && (
-        <ReceiptModal
-          receiptType={receiptType}
-          bill={lastBill}
-          orderType={orderType}
-          onClose={() => setReceiptType(null)}
-          onReturn={() => {
-            setReturnModalData({
-              billNumber: lastBill.billNumber,
-              orderType,
-              customerName: lastBill.customer || 'Walk-in Guest',
-              items: lastBill.items.map((i: any) => ({ name: i.name, quantity: i.quantity, price: i.price })),
-              grandTotal: lastBill.grandTotal,
-              paymentMethod: lastBill.method,
-            });
-            setReceiptType(null);
-          }}
-        />
-      )}
-
-      {customizeProduct && (
-        <CustomizeItemModal
-          product={customizeProduct}
-          onConfirm={(note, addons, selectedVariant) => {
-            const finalPrice = selectedVariant ? selectedVariant.price : customizeProduct.price;
-            const variantId = selectedVariant?.id || customizeProduct.variantId;
-            const variantName = selectedVariant?.name || customizeProduct.variantName;
-            addItem(
-              {
-                id: customizeProduct.id,
-                name: customizeProduct.name,
-                price: finalPrice,
-                category: customizeProduct.category,
-                variantId,
-                variantName,
-                isCombo: customizeProduct.isCombo,
-                comboItems: customizeProduct.comboItems,
-              },
-              note,
-              addons.length > 0 ? addons.map(a => ({ id: a.id, name: a.name, price: a.price })) : undefined
-            );
-            setCustomizeProduct(null);
-          }}
-          onClose={() => setCustomizeProduct(null)}
-        />
-      )}
-
-      {standaloneAddonModalOpen && (
-        <StandaloneAddonModal onClose={() => setStandaloneAddonModalOpen(false)} />
-      )}
-
-      {showCustomerModal && (
-        <CustomerSelectModal
-          currentCustomer={customer}
-          onSelect={(c) => setCustomer(c)}
-          onClose={() => setShowCustomerModal(false)}
-        />
-      )}
-
-      {showMapPicker && (
-        <MapPickerModal
-          initialAddress={deliveryAddress}
-          onConfirm={(address) => setDeliveryAddress(address)}
-          onClose={() => setShowMapPicker(false)}
-        />
-      )}
-
-      <ReturnOrderModal
-        isOpen={!!returnModalData}
-        onClose={() => setReturnModalData(null)}
-        orderData={returnModalData}
-        onConfirmReturn={(returnedItems, action, reason, refundDest, isFullOrder) => {
-          if (isFullOrder && items.length > 0) clearCart();
+        receiptType={receiptType}
+        lastBill={lastBill}
+        orderType={orderType}
+        onCloseReceipt={() => setReceiptType(null)}
+        onOpenReturnFromReceipt={() => {
+          setReturnModalData({
+            billNumber: lastBill.billNumber,
+            orderType,
+            customerName: lastBill.customer || 'Walk-in Guest',
+            items: lastBill.items.map((i: any) => ({ name: i.name, quantity: i.quantity, price: i.price })),
+            grandTotal: lastBill.grandTotal,
+            paymentMethod: lastBill.method,
+          });
+          setReceiptType(null);
         }}
+        customizeProduct={customizeProduct}
+        onConfirmCustomize={(note, addons, selectedVariant) => {
+          addItem(
+            {
+              id: customizeProduct.id,
+              name: customizeProduct.name,
+              price: selectedVariant ? selectedVariant.price : customizeProduct.price,
+              category: customizeProduct.category,
+              variantId: selectedVariant?.id || customizeProduct.variantId,
+              variantName: selectedVariant?.name || customizeProduct.variantName,
+              isCombo: customizeProduct.isCombo,
+              comboItems: customizeProduct.comboItems,
+            },
+            note,
+            addons.length > 0 ? addons.map((a) => ({ id: a.id, name: a.name, price: a.price })) : undefined,
+          );
+          setCustomizeProduct(null);
+        }}
+        onCloseCustomize={() => setCustomizeProduct(null)}
+        standaloneAddonModalOpen={standaloneAddonModalOpen}
+        onCloseStandaloneAddon={() => setStandaloneAddonModalOpen(false)}
+        showCustomerModal={showCustomerModal}
+        onSelectCustomer={(c) => setCustomer(c)}
+        onCloseCustomerModal={() => setShowCustomerModal(false)}
+        showMapPicker={showMapPicker}
+        deliveryAddress={deliveryAddress}
+        onConfirmMapAddress={(address) => setDeliveryAddress(address)}
+        onCloseMapPicker={() => setShowMapPicker(false)}
+        returnModalData={returnModalData}
+        onCloseReturnModal={() => setReturnModalData(null)}
+        onConfirmReturn={(isFullOrder) => { if (isFullOrder && items.length > 0) clearCart(); }}
+        managerAuthAction={managerAuthAction}
+        onCloseManagerAuth={() => setManagerAuthAction(null)}
+        stockApproval={stockApproval}
+        onCloseStockApproval={() => setStockApproval(null)}
       />
-
-      <ManagerAuthModal
-        isOpen={!!managerAuthAction?.isOpen}
-        onClose={() => setManagerAuthAction(null)}
-        actionTitle={managerAuthAction?.title || 'Manager Authorization Required'}
-        actionDescription={managerAuthAction?.desc}
-        onSuccess={(authBy) => { if (managerAuthAction?.onConfirm) managerAuthAction.onConfirm(authBy); }}
-      />
-      {stockApproval && <StockApprovalDialog key={stockApproval.stockChallenge} request={stockApproval} onClose={() => setStockApproval(null)} />}
     </div>
   );
 };

@@ -1,0 +1,65 @@
+import React from 'react';
+import { Coffee, Sparkles } from 'lucide-react';
+
+export const STATUS_CONFIG = {
+  AVAILABLE: {
+    color: 'emerald',
+    bg: 'bg-emerald-50',
+    bgDark: 'bg-emerald-500',
+    text: 'text-emerald-700',
+    border: 'border-emerald-200',
+    ring: 'ring-emerald-400',
+    gradient: 'from-emerald-400 to-teal-500',
+    icon: '✓',
+    label: 'Available',
+    actionLabel: 'Seat & Bill',
+    pulse: false,
+  },
+  OCCUPIED: {
+    color: 'rose',
+    bg: 'bg-rose-50',
+    bgDark: 'bg-rose-500',
+    text: 'text-rose-700',
+    border: 'border-rose-200',
+    ring: 'ring-rose-400',
+    gradient: 'from-rose-400 to-pink-500',
+    icon: '●',
+    label: 'Occupied',
+    actionLabel: 'Open Folio',
+    pulse: true,
+  },
+  RESERVED: {
+    color: 'amber',
+    bg: 'bg-amber-50',
+    bgDark: 'bg-amber-500',
+    text: 'text-amber-700',
+    border: 'border-amber-200',
+    ring: 'ring-amber-400',
+    gradient: 'from-amber-400 to-orange-500',
+    icon: '★',
+    label: 'Reserved',
+    actionLabel: 'Open Folio',
+    pulse: false,
+  },
+  BILLED: {
+    color: 'blue',
+    bg: 'bg-blue-50',
+    bgDark: 'bg-blue-500',
+    text: 'text-blue-700',
+    border: 'border-blue-200',
+    ring: 'ring-blue-400',
+    gradient: 'from-blue-400 to-indigo-500',
+    icon: '₹',
+    label: 'Billed',
+    actionLabel: 'View Bill',
+    pulse: false,
+  },
+} as const;
+
+export const ZONE_ICON: Record<string, React.ReactNode> = {
+  AC: <Sparkles className="h-3 w-3" />,
+  NON_AC: <Coffee className="h-3 w-3" />,
+  OUTDOOR: <span className="text-[10px]">🌿</span>,
+  VIP: <span className="text-[10px]">👑</span>,
+  PARTY_HALL: <span className="text-[10px]">🎉</span>,
+};

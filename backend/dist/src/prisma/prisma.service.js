@@ -12,9 +12,17 @@ const client_1 = require("@prisma/client");
 let PrismaService = class PrismaService extends client_1.PrismaClient {
     async onModuleInit() {
         await this.$connect();
-        await this.$queryRawUnsafe(`PRAGMA journal_mode = WAL;`);
-        await this.$queryRawUnsafe(`PRAGMA synchronous = NORMAL;`);
-        console.log('✅ [PrismaService] Connected to POS Database successfully (WAL mode enabled).');
+        try {
+            await this.$queryRawUnsafe(`PRAGMA journal_mode = WAL;`);
+            await this.$queryRawUnsafe(`PRAGMA synchronous = NORMAL;`);
+            await this.$queryRawUnsafe(`PRAGMA busy_timeout = 30000;`);
+            await this.$queryRawUnsafe(`PRAGMA temp_store = MEMORY;`);
+            await this.$queryRawUnsafe(`PRAGMA cache_size = -64000;`);
+        }
+        catch (err) {
+            console.warn('⚠️ [PrismaService] SQLite PRAGMA initialization notice:', err);
+        }
+        console.log('✅ [PrismaService] Connected to POS Database successfully (WAL mode enabled, busy_timeout=30s).');
     }
     async onModuleDestroy() {
         await this.$disconnect();

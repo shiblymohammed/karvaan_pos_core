@@ -3,7 +3,7 @@ import { Search, Calendar, ChevronDown, ChevronRight, CheckCircle2, Receipt, Map
 import { apiClient } from '../../services/apiClient';
 import { toast } from '../../store/useToastStore';
 import { motion, AnimatePresence } from 'framer-motion';
-import { DatePickerPopover } from '../../components/DatePickerPopover';
+import { DatePickerPopover } from '../../components/shared/DatePickerPopover';
 import { businessDate } from '../../services/businessDate';
 import { ReceiptModal } from '../../components/pos/ReceiptModal';
 import { receiptItemsFromSnapshot } from '../../services/receiptData';

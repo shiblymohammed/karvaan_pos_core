@@ -3,6 +3,7 @@ import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { GetUser } from './get-user.decorator';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { AuthorizeManagerDto, LoginDto, UnlockDto } from './dto/auth.dto';
 
 @Controller('auth')
 export class AuthController {
@@ -10,7 +11,7 @@ export class AuthController {
 
   @Post('login')
   @UseGuards(ThrottlerGuard)
-  async login(@Body() body: { username: string; password?: string; pin?: string }) {
+  async login(@Body() body: LoginDto) {
     if (!body.username) {
       throw new UnauthorizedException('Username is required');
     }
@@ -19,7 +20,7 @@ export class AuthController {
 
   @Post('unlock')
   @UseGuards(JwtAuthGuard, ThrottlerGuard)
-  async unlock(@Body() body: { pin: string; userId: string }, @GetUser() user: any) {
+  async unlock(@Body() body: UnlockDto, @GetUser() user: any) {
     if (!body.pin || !body.userId) {
       throw new UnauthorizedException('PIN and User ID are required');
     }
@@ -29,7 +30,7 @@ export class AuthController {
 
   @Post('authorize-manager')
   @UseGuards(JwtAuthGuard, ThrottlerGuard)
-  authorizeManager(@Body() body: { pin: string }, @GetUser() user: any) {
+  authorizeManager(@Body() body: AuthorizeManagerDto, @GetUser() user: any) {
     if (!user.restaurantId) throw new UnauthorizedException('Restaurant session is required');
     return this.authService.authorizeManager(user.restaurantId, body.pin);
   }

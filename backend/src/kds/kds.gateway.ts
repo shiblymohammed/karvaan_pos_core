@@ -14,7 +14,19 @@ import { readJson } from '../billing/financial';
 const STAFF_ROLES = [...ADMIN_ROLES, 'CASHIER', 'WAITER', 'KITCHEN', 'DELIVERY'];
 const SALES_ROLES = [...ADMIN_ROLES, 'CASHIER'];
 
-@WebSocketGateway({ cors: { origin: '*' } })
+const WS_CORS_ORIGIN = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(origin => origin.trim()).filter(Boolean)
+  : '*';
+
+type BroadcastScope = {
+  ledger?: boolean;
+  deliveries?: boolean;
+  inventory?: boolean;
+  orders?: boolean;
+  waste?: boolean;
+};
+
+@WebSocketGateway({ cors: { origin: WS_CORS_ORIGIN } })
 export class KdsGateway implements OnGatewayConnection {
   @WebSocketServer() server: Server;
   constructor(
@@ -54,24 +66,33 @@ export class KdsGateway implements OnGatewayConnection {
     return value;
   }
 
-  async broadcastOperations(restaurantId: string, includeWaste = false) {
+  async broadcastOperations(restaurantId: string, scope: boolean | BroadcastScope = { ledger: true, deliveries: true, inventory: true, orders: true }) {
+    const targets: BroadcastScope = typeof scope === 'boolean'
+      ? { ledger: true, deliveries: true, inventory: true, orders: true, waste: scope }
+      : scope;
     try {
-    const [ledger, deliveries, inventory, orders] = await Promise.all([
-      this.workflows.ledger(restaurantId), this.workflows.deliveryState(restaurantId),
-      this.prisma.inventoryItem.findMany({ where: { restaurantId, isActive: true } }),
-      this.prisma.order.findMany({ where: { restaurantId, status: { in: ['RECEIVED', 'COOKING', 'READY'] } }, include: { items: { include: { product: true } }, table: true } }),
-    ]);
-    this.server.to(restaurantId).emit('ledger_updated', ledger);
-    this.server.to(restaurantId).emit('delivery_orders_updated', deliveries);
-    this.server.to(restaurantId).emit('inventory_updated', inventory);
-    if (includeWaste) this.server.to(restaurantId).emit('waste_updated', await this.workflows.wasteState(restaurantId));
-    for (const order of orders) this.server.to(restaurantId).emit('kds_new_ticket', this.ticket(order));
+      const [ledger, deliveries, inventory, orders, waste] = await Promise.all([
+        targets.ledger ? this.workflows.ledger(restaurantId) : null,
+        targets.deliveries ? this.workflows.deliveryState(restaurantId) : null,
+        targets.inventory ? this.prisma.inventoryItem.findMany({ where: { restaurantId, isActive: true } }) : null,
+        targets.orders
+          ? this.prisma.order.findMany({ where: { restaurantId, status: { in: ['RECEIVED', 'COOKING', 'READY'] } }, include: { items: { include: { product: true } }, table: true } })
+          : null,
+        targets.waste ? this.workflows.wasteState(restaurantId) : null,
+      ]);
+      if (ledger) this.server.to(restaurantId).emit('ledger_updated', ledger);
+      if (deliveries) this.server.to(restaurantId).emit('delivery_orders_updated', deliveries);
+      if (inventory) this.server.to(restaurantId).emit('inventory_updated', inventory);
+      if (waste) this.server.to(restaurantId).emit('waste_updated', waste);
+      if (orders) {
+        for (const order of orders) this.server.to(restaurantId).emit('kds_new_ticket', this.ticket(order));
+      }
     } catch { console.error('Action committed; live notification could not be refreshed.'); }
   }
 
   @SubscribeMessage('create_delivery')
   handleCreateDelivery(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.createDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.createDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, inventory: true, orders: true }); return result; });
   }
 
   @SubscribeMessage('park_order')
@@ -86,24 +107,24 @@ export class KdsGateway implements OnGatewayConnection {
 
   @SubscribeMessage('update_delivery')
   handleUpdateDelivery(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, [...SALES_ROLES, 'DELIVERY', 'KITCHEN'], async user => { const result = await this.workflows.updateDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+    return this.run(client, [...SALES_ROLES, 'DELIVERY', 'KITCHEN'], async user => { const result = await this.workflows.updateDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, orders: true }); return result; });
   }
 
   @SubscribeMessage('collect_delivery_payment')
   handleDeliveryPayment(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, [...SALES_ROLES, 'DELIVERY'], async user => { const result = await this.workflows.collectDelivery(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+    return this.run(client, [...SALES_ROLES, 'DELIVERY'], async user => { const result = await this.workflows.collectDelivery(data, user); await this.broadcastOperations(user.restaurantId, { deliveries: true, ledger: true }); return result; });
   }
 
   @SubscribeMessage('ledger_payment')
   handleLedgerPayment(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.repay(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.repay(data, user); await this.broadcastOperations(user.restaurantId, { ledger: true }); return result; });
   }
 
   @SubscribeMessage('apply_inventory_changes')
   handleInventoryChanges(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
     return this.run(client, ADMIN_ROLES, async user => {
       const result = await this.workflows.inventory(data, user);
-      await this.broadcastOperations(user.restaurantId);
+      await this.broadcastOperations(user.restaurantId, { inventory: true });
       if (data.changes?.some((change: any) => change.remove)) {
         try { const state = await this.workflows.adminConfig(user.restaurantId); this.server.to(user.restaurantId).emit('recipes_updated', { recipes: state.recipes, revision: state.recipeRevision }); } catch {}
       }
@@ -113,12 +134,12 @@ export class KdsGateway implements OnGatewayConnection {
 
   @SubscribeMessage('receive_inventory_purchase')
   handleInventoryPurchase(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, ADMIN_ROLES, async user => { const result = await this.workflows.receiveInventoryPurchase(data, user); await this.broadcastOperations(user.restaurantId); return result; });
+    return this.run(client, ADMIN_ROLES, async user => { const result = await this.workflows.receiveInventoryPurchase(data, user); await this.broadcastOperations(user.restaurantId, { inventory: true }); return result; });
   }
 
   @SubscribeMessage('record_return')
   handleReturn(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.refund(data, user); await this.broadcastOperations(user.restaurantId, true); return result; });
+    return this.run(client, SALES_ROLES, async user => { const result = await this.workflows.refund(data, user); await this.broadcastOperations(user.restaurantId, { ledger: true, inventory: true, waste: true }); return result; });
   }
 
   private async owned(tx: any, model: string, id: string, restaurantId: string) {
@@ -205,7 +226,7 @@ export class KdsGateway implements OnGatewayConnection {
   handleRiderRemittance(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
     return this.run(client, SALES_ROLES, async user => {
       const result = await this.workflows.remitRiderCash(data, user);
-      await this.broadcastOperations(user.restaurantId);
+      await this.broadcastOperations(user.restaurantId, { deliveries: true, ledger: true });
       return result;
     });
   }
@@ -417,7 +438,7 @@ export class KdsGateway implements OnGatewayConnection {
 
   @SubscribeMessage('record_inventory_waste')
   handleInventoryWaste(@MessageBody() data: any, @ConnectedSocket() client: Socket) {
-    return this.run(client, [...ADMIN_ROLES, 'KITCHEN'], async user => { const result = await this.workflows.recordWaste(data, user); await this.broadcastOperations(user.restaurantId, true); return result; });
+    return this.run(client, [...ADMIN_ROLES, 'KITCHEN'], async user => { const result = await this.workflows.recordWaste(data, user); await this.broadcastOperations(user.restaurantId, { inventory: true, waste: true }); return result; });
   }
 
   @SubscribeMessage('settle_bill')

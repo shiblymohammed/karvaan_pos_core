@@ -9,13 +9,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.AppModule = void 0;
 const common_1 = require("@nestjs/common");
 const schedule_1 = require("@nestjs/schedule");
-const kds_gateway_1 = require("./kds/kds.gateway");
-const billing_service_1 = require("./billing/billing.service");
-const billing_controller_1 = require("./billing/billing.controller");
-const workflow_service_1 = require("./billing/workflow.service");
-const stock_policy_service_1 = require("./billing/stock-policy.service");
 const backup_module_1 = require("./backup/backup.module");
+const billing_module_1 = require("./billing/billing.module");
 const history_module_1 = require("./history/history.module");
+const kds_module_1 = require("./kds/kds.module");
 const sync_module_1 = require("./sync/sync.module");
 const upload_module_1 = require("./upload/upload.module");
 const settings_module_1 = require("./settings/settings.module");
@@ -31,7 +28,9 @@ exports.AppModule = AppModule = __decorate([
         imports: [
             schedule_1.ScheduleModule.forRoot(),
             backup_module_1.BackupModule,
+            billing_module_1.BillingModule,
             history_module_1.HistoryModule,
+            kds_module_1.KdsModule,
             sync_module_1.SyncModule,
             upload_module_1.UploadModule,
             settings_module_1.SettingsModule,
@@ -40,8 +39,6 @@ exports.AppModule = AppModule = __decorate([
             tenant_module_1.TenantModule,
             printer_module_1.PrinterModule,
         ],
-        controllers: [billing_controller_1.BillingController],
-        providers: [kds_gateway_1.KdsGateway, billing_service_1.BillingService, workflow_service_1.WorkflowService, stock_policy_service_1.StockPolicyService],
     })
 ], AppModule);
 //# sourceMappingURL=app.module.js.map

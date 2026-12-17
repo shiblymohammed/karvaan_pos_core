@@ -6,6 +6,13 @@ import { BillingService } from '../billing/billing.service';
 import { WorkflowService } from '../billing/workflow.service';
 import { SessionService } from '../auth/session.service';
 import { SettingsService } from '../settings/settings.service';
+type BroadcastScope = {
+    ledger?: boolean;
+    deliveries?: boolean;
+    inventory?: boolean;
+    orders?: boolean;
+    waste?: boolean;
+};
 export declare class KdsGateway implements OnGatewayConnection {
     private readonly prisma;
     private readonly billingService;
@@ -18,7 +25,7 @@ export declare class KdsGateway implements OnGatewayConnection {
     private authenticate;
     private run;
     private list;
-    broadcastOperations(restaurantId: string, includeWaste?: boolean): Promise<void>;
+    broadcastOperations(restaurantId: string, scope?: boolean | BroadcastScope): Promise<void>;
     handleCreateDelivery(data: any, client: Socket): Promise<{
         status: string;
         data: any;
@@ -334,3 +341,4 @@ export declare class KdsGateway implements OnGatewayConnection {
         data?: undefined;
     }>;
 }
+export {};

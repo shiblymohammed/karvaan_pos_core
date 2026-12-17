@@ -1,8 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Mail, Lock, EyeOff, ArrowRight, Check, Loader2, Server, Wifi, RefreshCw, Edit3, X } from 'lucide-react';
 import { useAuthStore } from '../store/useAuthStore';
-import { getServerUrl, setServerUrl, probeServer } from '../services/serverConfig';
-import { AndroidAppDownload } from '../components/AndroidAppDownload';
+import { DEFAULT_URL, getServerUrl, setServerUrl, probeServer } from '../services/serverConfig';
+import { AndroidAppDownload } from '../components/system/AndroidAppDownload';
 
 export const FullLoginScreen: React.FC = () => {
   const { fullLogin } = useAuthStore();
@@ -335,11 +335,11 @@ export const FullLoginScreen: React.FC = () => {
                   type="text"
                   value={customUrl}
                   onChange={e => setCustomUrl(e.target.value)}
-                  placeholder="e.g. http://wq8ss.aiccloud.online"
+                  placeholder={`e.g. ${DEFAULT_URL}`}
                   className="w-full px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl font-mono text-sm text-slate-800 font-bold focus:outline-none focus:ring-2 focus:ring-[#8cc63f]"
                 />
                 <p className="text-[11px] text-slate-500">
-                  Default cloud server: <code className="font-bold text-slate-700">http://wq8ss.aiccloud.online</code>
+                  Default server: <code className="font-bold text-slate-700">{DEFAULT_URL}</code>
                 </p>
               </div>
 

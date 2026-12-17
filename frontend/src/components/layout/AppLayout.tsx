@@ -3,11 +3,11 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { MobileNav } from './MobileNav';
 import { MobileMoreDrawer } from './MobileMoreDrawer';
-import { ToastContainer } from '../ToastContainer';
+import { ToastContainer } from '../system/ToastContainer';
 
-import { DraftRecovery } from '../DraftRecovery';
-import { PWAInstallPrompt } from '../PWAInstallPrompt';
-import { PrintStatus } from '../PrintStatus';
+import { DraftRecovery } from '../system/DraftRecovery';
+import { PWAInstallPrompt } from '../system/PWAInstallPrompt';
+import { PrintStatus } from '../printing/PrintStatus';
 
 const LoadingSpinner: React.FC = () => (
   <div className="flex items-center justify-center w-full h-full bg-kv-creme text-slate-400">

@@ -8,6 +8,11 @@ import { applyConfigSnapshot } from './configSnapshot';
 import { normalizeWasteLog } from './inventoryData';
 import { applyParkedSnapshot } from './parkedSnapshot';
 import { useSettingsStore, applyRemoteSettings } from '../store/useSettingsStore';
+import { getOperatingMode } from './serverConfig';
+import { toast } from '../store/useToastStore';
+import { apiClient } from './apiClient';
+import { applyLedgerSnapshot } from '../store/useLedgerStore';
+import { assertCurrentSession } from './sessionGuard';
 
 
 // ─── Backend WebSocket Connection ─────────────────────────────────────────────
@@ -51,12 +56,6 @@ export function emitSettleBill(billData: {
   return emitAction('settle_bill', billData);
 }
 
-
-import { getOperatingMode } from './serverConfig';
-import { toast } from '../store/useToastStore';
-import { apiClient } from './apiClient';
-import { applyLedgerSnapshot } from '../store/useLedgerStore';
-import { assertCurrentSession } from './sessionGuard';
 
 export function isCurrentSocketSession() {
   try {

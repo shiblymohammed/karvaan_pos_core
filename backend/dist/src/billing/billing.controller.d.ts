@@ -1,5 +1,6 @@
 import { BillingService } from './billing.service';
 import { WorkflowService } from './workflow.service';
+import { CreateOrderDto, SettleBillDto } from './dto/billing.dto';
 export declare class BillingController {
     private readonly billingService;
     private readonly workflows;
@@ -21,9 +22,9 @@ export declare class BillingController {
     getMenu(user: any): Promise<{
         categories: {
             id: string;
-            restaurantId: string;
-            updatedAt: Date;
             name: string;
+            updatedAt: Date;
+            restaurantId: string;
             sortOrder: number;
             iconName: string | null;
             imageUrl: string | null;
@@ -33,10 +34,10 @@ export declare class BillingController {
             prepTime: number;
             variants: any;
             id: string;
-            restaurantId: string;
+            name: string;
             createdAt: Date;
             updatedAt: Date;
-            name: string;
+            restaurantId: string;
             imageUrl: string | null;
             description: string | null;
             price: number;
@@ -57,10 +58,10 @@ export declare class BillingController {
             permissions: {};
             id: string;
             name: string;
-            role: string;
-            username: string;
             phone: string;
             isActive: boolean;
+            username: string;
+            role: string;
         }[];
         recipes: any[];
         staffRevision: number;
@@ -69,13 +70,13 @@ export declare class BillingController {
     getInventory(user: any): import(".prisma/client").Prisma.PrismaPromise<{
         category: string;
         id: string;
-        restaurantId: string;
-        updatedAt: Date;
         name: string;
-        revision: number;
         isActive: boolean;
-        unit: string;
+        updatedAt: Date;
+        restaurantId: string;
+        revision: number;
         currentStock: number;
+        unit: string;
         minThreshold: number;
         costPrice: number;
         purchaseUnit: string | null;
@@ -88,77 +89,77 @@ export declare class BillingController {
         deliveryBoyName: string;
         placedAt: Date;
         id: string;
-        restaurantId: string;
         createdAt: Date;
         updatedAt: Date;
-        revision: number;
-        riderId: string | null;
+        restaurantId: string;
+        status: string;
         syncedAt: Date | null;
         orderNumber: string;
         orderType: string;
-        billNumber: string | null;
         discount: number;
+        notes: string | null;
+        billNumber: string | null;
         subtotal: number;
+        deliveryFee: number;
+        grandTotal: number;
+        paymentMethod: string;
+        customerName: string;
+        customerPhone: string | null;
         archived: boolean;
         inventoryConsumed: boolean;
+        revision: number;
         collectedById: string | null;
         collectedTenders: string | null;
         remittedAt: Date | null;
-        customerName: string;
-        customerPhone: string | null;
         deliveryAddress: string | null;
         deliveryLat: number | null;
         deliveryLng: number | null;
+        riderId: string | null;
         riderName: string | null;
-        status: string;
-        paymentMethod: string;
         paymentStatus: string;
-        grandTotal: number;
-        deliveryFee: number;
         collectedAmount: number | null;
-        notes: string | null;
         dispatchedAt: Date | null;
         deliveredAt: Date | null;
     }[]>;
     getWaste(user: any): Promise<{
         id: string;
-        restaurantId: string;
         createdAt: Date;
         updatedAt: Date;
-        quantity: number;
-        unit: string;
+        restaurantId: string;
         syncedAt: Date | null;
         billNumber: string | null;
+        orderId: string | null;
+        unit: string;
         itemName: string;
+        quantity: number;
         ingredientId: string | null;
         costLoss: number | null;
         reason: string;
-        orderId: string | null;
         loggedBy: string | null;
     }[]>;
     getStockApprovals(user: any): Promise<any[]>;
     getInvoice(billNumber: string, user: any): Promise<{
         items: any[];
         id: string;
-        restaurantId: string;
         updatedAt: Date;
+        restaurantId: string;
         syncedAt: Date | null;
         orderType: string;
-        billNumber: string;
         discount: number;
-        subtotal: number;
-        customerName: string | null;
-        customerPhone: string | null;
-        paymentMethod: string;
-        grandTotal: number;
-        deliveryFee: number;
+        billNumber: string;
         orderId: string;
+        subtotal: number;
         cgst: number;
         sgst: number;
+        deliveryFee: number;
+        grandTotal: number;
+        paymentMethod: string;
         tenders: string | null;
         invoiceItems: string | null;
         refundedAmount: number;
         cashierId: string | null;
+        customerName: string | null;
+        customerPhone: string | null;
         waiterName: string | null;
         settledAt: Date;
     }>;
@@ -177,24 +178,24 @@ export declare class BillingController {
             status: string;
         }[];
     }>;
-    createOrder(dto: any, user: any): Promise<{
+    createOrder(dto: CreateOrderDto, user: any): Promise<{
         table: {
             id: string;
-            restaurantId: string;
             createdAt: Date;
             updatedAt: Date;
-            status: string;
+            restaurantId: string;
             tableNumber: string;
             capacity: number;
+            status: string;
             currentOrderId: string | null;
         };
         items: ({
             product: {
                 id: string;
-                restaurantId: string;
+                name: string;
                 createdAt: Date;
                 updatedAt: Date;
-                name: string;
+                restaurantId: string;
                 imageUrl: string | null;
                 description: string | null;
                 price: number;
@@ -212,30 +213,30 @@ export declare class BillingController {
             id: string;
             createdAt: Date;
             updatedAt: Date;
-            price: number;
-            productId: string;
-            quantity: number;
             status: string;
+            price: number;
             notes: string | null;
             orderId: string;
+            quantity: number;
+            productId: string;
             addons: string | null;
             variant: string | null;
         })[];
     } & {
         id: string;
-        restaurantId: string;
         createdAt: Date;
         updatedAt: Date;
+        restaurantId: string;
+        status: string;
         syncedAt: Date | null;
         orderNumber: string;
         orderType: string;
-        discount: number;
-        status: string;
-        notes: string | null;
         tableId: string | null;
         waiterId: string | null;
         customerId: string | null;
         totalAmount: number;
+        discount: number;
+        notes: string | null;
     }>;
     getBillPreview(orderId: string, discount?: number, user?: any): Promise<{
         orderId: string;
@@ -246,27 +247,23 @@ export declare class BillingController {
         sgst: number;
         grandTotal: number;
     }>;
-    settleBill(dto: {
-        orderId: string;
-        paymentMethod: 'CASH' | 'CARD' | 'UPI' | 'SPLIT';
-        discount?: number;
-    }, user: any): Promise<{
+    settleBill(dto: SettleBillDto, user: any): Promise<{
         bill: any;
         order: {
             id: string;
-            restaurantId: string;
             createdAt: Date;
             updatedAt: Date;
+            restaurantId: string;
+            status: string;
             syncedAt: Date | null;
             orderNumber: string;
             orderType: string;
-            discount: number;
-            status: string;
-            notes: string | null;
             tableId: string | null;
             waiterId: string | null;
             customerId: string | null;
             totalAmount: number;
+            discount: number;
+            notes: string | null;
         };
     }>;
     getDashboardSummary(user: any): Promise<{
