@@ -87,7 +87,7 @@ export const FolioSidebar: React.FC<FolioSidebarProps> = ({
   };
 
   const handleVoidItem = (idx: number, item: any) => {
-    if (currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER' || currentUser?.permissions?.canVoid) {
+    if (currentUser?.role === 'ADMIN' || currentUser?.role === 'REST_ADMIN' || currentUser?.role === 'MANAGER' || currentUser?.permissions?.canVoid) {
       setConfirmConfig({
         isOpen: true,
         title: 'Void Item',
@@ -107,7 +107,7 @@ export const FolioSidebar: React.FC<FolioSidebarProps> = ({
   const handleClearFolio = () => {
     const hasSent = items.some(i => i.status === 'SENT');
     if (hasSent) {
-      if (currentUser?.role === 'ADMIN' || currentUser?.role === 'MANAGER' || currentUser?.permissions?.canVoid) {
+      if (currentUser?.role === 'ADMIN' || currentUser?.role === 'REST_ADMIN' || currentUser?.role === 'MANAGER' || currentUser?.permissions?.canVoid) {
         setConfirmConfig({
           isOpen: true,
           title: 'Void Folio',

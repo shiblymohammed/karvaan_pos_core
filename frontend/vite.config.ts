@@ -48,6 +48,22 @@ export default defineConfig({
     port: 5173,
     host: true,
     allowedHosts: true,
+    proxy: {
+      '/auth': 'http://localhost:3001',
+      '/billing': 'http://localhost:3001',
+      '/table': 'http://localhost:3001',
+      '/menu': 'http://localhost:3001',
+      '/inventory': 'http://localhost:3001',
+      '/settings': 'http://localhost:3001',
+      '/health': 'http://localhost:3001',
+      '/printer': 'http://localhost:3001',
+      '/admin': 'http://localhost:3001',
+      '/uploads': 'http://localhost:3001',
+      '/socket.io': {
+        target: 'http://localhost:3001',
+        ws: true,
+      },
+    },
     // Don't auto-open browser when running under Tauri
     open: !IS_TAURI,
     strictPort: true, // Tauri requires a fixed port

@@ -63,7 +63,9 @@ export function getServerUrl(): string {
   // 2. Runtime config set via Setup Screen
   const stored = localStorage.getItem(STORAGE_KEY);
   if (stored && stored.trim()) {
-    return stored.trim();
+    return stored.trim()
+      .replace(/localhost:5173\/?$/, 'localhost:3001')
+      .replace(/127\.0\.0\.1:5173\/?$/, '127.0.0.1:3001');
   }
 
   // 3. Cloud web deployment: if loaded via domain or IP in browser, default to same origin

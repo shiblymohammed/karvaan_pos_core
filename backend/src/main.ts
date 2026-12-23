@@ -12,24 +12,45 @@ process.chdir(backendRoot);
 dotenv.config({ path: path.join(backendRoot, '.env') });
 const desktop = process.env.KARVAAN_DESKTOP === 'true';
 const appData = process.env.APPDATA || path.join(os.homedir(), '.local', 'share');
-const dataDirectory = path.join(appData, 'KarvaanPOS');
-fs.mkdirSync(dataDirectory, { recursive: true });
+let dataDirectory = path.join(backendRoot, 'prisma');
+if (desktop) {
+  try {
+    const candidate = path.join(appData, 'KarvaanPOS');
+    fs.mkdirSync(candidate, { recursive: true });
+    dataDirectory = candidate;
+  } catch {
+    dataDirectory = path.join(backendRoot, 'prisma');
+  }
+}
 const writableEnv = path.join(dataDirectory, '.env');
 if (desktop && fs.existsSync(writableEnv)) dotenv.config({ path: writableEnv });
 
 // Generate a private local secret once. Cloud installations must supply their own secret.
 if (!process.env.JWT_SECRET || ['CHANGE_ME', 'karvaan-super-secret-key-2026'].includes(process.env.JWT_SECRET)) {
   if (process.env.IS_CLOUD === 'true') throw new Error('Configure JWT_SECRET for the cloud server');
-  const secretPath = path.join(dataDirectory, 'jwt-secret');
-  if (!fs.existsSync(secretPath)) fs.writeFileSync(secretPath, randomBytes(48).toString('hex'), { flag: 'wx', mode: 0o600 });
-  process.env.JWT_SECRET = fs.readFileSync(secretPath, 'utf8').trim();
+  try {
+    const secretPath = path.join(dataDirectory, 'jwt-secret');
+    if (!fs.existsSync(secretPath)) fs.writeFileSync(secretPath, randomBytes(48).toString('hex'), { flag: 'wx', mode: 0o600 });
+    process.env.JWT_SECRET = fs.readFileSync(secretPath, 'utf8').trim();
+  } catch {
+    process.env.JWT_SECRET = 'karvaan-local-dev-secret-key-2026-safe-fallback';
+  }
 }
-// Preserve the existing AppData database used by earlier local installations.
-const activeDatabase = path.join(dataDirectory, 'dev.db');
+// Preserve the existing database or use local template
+let activeDatabase = path.join(dataDirectory, 'dev.db');
 if (process.env.IS_CLOUD !== 'true') {
   const template = path.join(backendRoot, 'prisma', 'dev.db');
-  if (!fs.existsSync(activeDatabase) && fs.existsSync(template)) fs.copyFileSync(template, activeDatabase);
-  process.env.DATABASE_URL = `file:${activeDatabase}`;
+  if (dataDirectory !== path.join(backendRoot, 'prisma')) {
+    try {
+      if (!fs.existsSync(activeDatabase) && fs.existsSync(template)) fs.copyFileSync(template, activeDatabase);
+    } catch {
+      activeDatabase = template;
+    }
+  } else {
+    activeDatabase = template;
+  }
+  const params = new URLSearchParams({ connection_limit: '1', timeout: '30000' });
+  process.env.DATABASE_URL = `file:${activeDatabase}?${params.toString()}`;
 } else if (process.env.DATABASE_URL?.startsWith('file:')) {
   const raw = process.env.DATABASE_URL.slice(5);
   const [filePath, query] = raw.split('?');
@@ -40,8 +61,13 @@ if (process.env.IS_CLOUD !== 'true') {
   process.env.DATABASE_URL = `file:${absPath}?${params.toString()}`;
 }
 // Uploads and generated media must be writable in an installed desktop app.
-process.env.UPLOAD_DIR ||= path.join(dataDirectory, 'uploads');
-fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true });
+try {
+  process.env.UPLOAD_DIR ||= path.join(dataDirectory, 'uploads');
+  fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true });
+} catch {
+  process.env.UPLOAD_DIR = path.join(backendRoot, 'uploads');
+  try { fs.mkdirSync(process.env.UPLOAD_DIR, { recursive: true }); } catch {}
+}
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';

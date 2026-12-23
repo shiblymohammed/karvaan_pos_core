@@ -87,7 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isSidebarOpen, setIsSidebarOpe
           <>
             {navItems.map((item) => {
               if (item.role === 'NON_WAITER' && currentUser.role === 'WAITER') return null;
-              if (item.role === 'ADMIN_MANAGER' && currentUser.role !== 'ADMIN' && currentUser.role !== 'MANAGER') return null;
+              if (item.role === 'ADMIN_MANAGER' && !['ADMIN', 'MANAGER', 'REST_ADMIN'].includes(currentUser.role)) return null;
               if (operatingMode === 'QSR' && item.id === 'TABLES') return null;
               if (operatingMode === 'CLOUD_KITCHEN' && (item.id === 'TABLES' || item.id === 'POS' || item.id === 'QR')) return null;
 

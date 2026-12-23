@@ -44,6 +44,9 @@ backend/prisma/dev.db
 backend/prisma/dev.db-journal
 backend/prisma/dev.db-shm
 backend/prisma/dev.db-wal
+backend/prisma/jwt-secret
+backend/prisma/schema-version.sha256
+backend/prisma/before-upgrade-*.db
 
 # Marketing brochures and unrelated local assets
 *_brochure.pdf

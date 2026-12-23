@@ -26,7 +26,7 @@ export const MobileMoreDrawer: React.FC<MobileMoreDrawerProps> = ({ isOpen, onCl
   const mobileMoreItems = navItems.filter(item => {
     if (['POS', 'TABLES', 'KDS', 'DASHBOARD'].includes(item.id)) return false;
     if (item.role === 'NON_WAITER' && currentUser.role === 'WAITER') return false;
-    if (item.role === 'ADMIN_MANAGER' && currentUser.role !== 'ADMIN' && currentUser.role !== 'MANAGER') return false;
+    if (item.role === 'ADMIN_MANAGER' && !['ADMIN', 'MANAGER', 'REST_ADMIN'].includes(currentUser.role)) return false;
     if (operatingMode === 'CLOUD_KITCHEN' && (item.id === 'QR')) return false;
     return true;
   });
